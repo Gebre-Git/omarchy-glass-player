@@ -69,6 +69,17 @@ QtObject {
     }
   }
 
+  function forgetSession(session: SessionObserver) {
+    if (state.sessions.get(session.sessionId) !== session) return
+    state.sessions.delete(session.sessionId)
+
+    const pinLost = state.pinnedId === session.sessionId
+    if (pinLost || state.autoId === session.sessionId) {
+      state.autoId = root.preferredSession()
+    }
+    if (pinLost) state.pinnedId = ""
+  }
+
   // Quickshell publishes ready players individually and has no initial-scan
   // completion signal. Give cold startup replies a short window to settle.
   property Timer startupWindow: Timer {
@@ -104,9 +115,7 @@ QtObject {
     }
 
     onObjectRemoved: function(index, object) {
-      const observer = object as SessionObserver
-      state.sessions.delete(observer.sessionId)
-      state.autoId = root.preferredSession()
+      if (object) root.forgetSession(object as SessionObserver)
     }
   }
 }
