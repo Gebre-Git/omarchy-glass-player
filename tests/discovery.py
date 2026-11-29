@@ -31,6 +31,8 @@ class Fixture(dbus.service.Object):
         # Each player needs its own connection because they share an object path.
         self.bus = dbus.SessionBus(private=True)
         self.bus.set_exit_on_disconnect(False)
+        self.commands = []
+        self.bus.add_message_filter(self.record_command)
         bus_name = dbus.service.BusName(name, bus=self.bus, do_not_queue=True)
         super().__init__(bus_name, "/org/mpris/MediaPlayer2")
         self.app = {"Identity": identity, "DesktopEntry": "fixture"}
@@ -48,6 +50,14 @@ class Fixture(dbus.service.Object):
         if with_measurements:
             self.player.update(Position=dbus.Int64(0), Volume=0.0)
             self.player["Metadata"]["mpris:length"] = dbus.Int64(60_000_000)
+
+    def record_command(self, connection, message):
+        if message.get_type() == dbus.lowlevel.MESSAGE_TYPE_METHOD_CALL:
+            interface = message.get_interface()
+            member = message.get_member()
+            if interface in (BASE, PLAYER) or (interface == PROPERTIES and member == "Set"):
+                self.commands.append(member)
+        return dbus.lowlevel.HANDLER_RESULT_NOT_YET_HANDLED
 
     @staticmethod
     def metadata(title):
@@ -214,6 +224,78 @@ def verify_automatic_selection(config, launch):
             on_bus(player.close)
 
 
+def verify_manual_selection(config, launch):
+    first = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    second = on_bus(Fixture, CHROMIUM_B, True, "Paused", "Chromium")
+    telegram = on_bus(Fixture, TELEGRAM, True, "Paused", "Telegram Desktop")
+    with launch():
+        wait_for(config, "manual scenario starts with three sessions", lambda state:
+            set(state["players"]) == {CHROMIUM_A, CHROMIUM_B, TELEGRAM})
+        assert shell_call(config, "choose", CHROMIUM_B).stdout.strip() == "true"
+
+        def pinned(state):
+            return (not state["automatic"] and state["selectedId"] == CHROMIUM_B
+                    and state["summary"] == "Pinned Chromium"
+                    and state["players"][CHROMIUM_B]["selected"])
+
+        wait_for(config, "pins the exact duplicate-name row", lambda state:
+            pinned(state) and not state["players"][CHROMIUM_A]["selected"])
+        on_bus(first.change, {"PlaybackStatus": "Playing"})
+        on_bus(telegram.change, {"PlaybackStatus": "Playing"})
+        wait_for(config, "other sessions can start without breaking the pin", lambda state:
+            pinned(state) and state["players"][CHROMIUM_A]["heading"] == "Chromium (Playing)"
+            and state["players"][TELEGRAM]["heading"] == "Telegram Desktop (Playing)")
+
+        on_bus(first.close)
+        wait_for(config, "closing an unselected player preserves the pin", lambda state:
+            pinned(state) and CHROMIUM_A not in state["players"])
+        on_bus(telegram.change, {"PlaybackStatus": "Paused"})
+        wait_for(config, "another player's pause leaves the pin intact", lambda state:
+            pinned(state) and state["players"][TELEGRAM]["heading"] == "Telegram Desktop (Paused)")
+        assert shell_call(config, "choose", "").stdout.strip() == "true"
+        wait_for(config, "returning to Auto uses the observed start even after a pause", lambda state:
+            state["automatic"] and state["selectedId"] == TELEGRAM
+            and state["summary"] == "Auto follows Telegram Desktop")
+
+        assert shell_call(config, "choose", CHROMIUM_B).stdout.strip() == "true"
+        on_bus(telegram.change, {"PlaybackStatus": "Playing"})
+        wait_for(config, "Telegram resumes with the Chromium pin intact", lambda state:
+            pinned(state) and state["players"][TELEGRAM]["heading"] == "Telegram Desktop (Playing)")
+        late = on_bus(Fixture, LATE, True, "Playing", "Late player")
+        wait_for(config, "a discovered playing session leaves the pin intact", lambda state:
+            pinned(state) and LATE in state["players"])
+        on_bus(late.change, {"PlaybackStatus": "Paused"})
+        wait_for(config, "newly discovered player pauses before recovery", lambda state:
+            pinned(state) and state["players"][LATE]["heading"] == "Late player (Paused)")
+        on_bus(second.close)
+        wait_for(config, "closing the pinned player returns to Auto and prefers a playing player", lambda state:
+            state["automatic"] and state["selectedId"] == TELEGRAM and CHROMIUM_B not in state["players"])
+
+        restarted = on_bus(Fixture, CHROMIUM_B, True, "Paused", "Chromium")
+        wait_for(config, "reusing a D-Bus name does not restore a lost pin", lambda state:
+            state["automatic"] and state["selectedId"] == TELEGRAM
+            and not state["players"].get(CHROMIUM_B, {}).get("selected", True))
+        on_bus(telegram.close)
+        wait_for(config, "closing the Auto selection falls back in D-Bus name order", lambda state:
+            set(state["players"]) == {CHROMIUM_B, LATE}
+            and state["automatic"] and state["selectedId"] == LATE)
+        on_bus(late.close)
+        wait_for(config, "uses the sole remaining session", lambda state:
+            state["automatic"] and state["selectedId"] == CHROMIUM_B)
+        on_bus(restarted.close)
+        wait_for(config, "clears selection and returns to the empty state", lambda state:
+            state["automatic"] and state["selectedId"] == ""
+            and state["summary"] == "Auto · No selected player"
+            and state["empty"] == "No media sessions available" and not state["players"])
+
+    commands = on_bus(lambda: [
+        command for player in (first, second, telegram, late, restarted)
+        for command in player.commands
+    ])
+    assert not commands, f"selection sent MPRIS commands: {commands}"
+    print("PASS: row and Auto selections send zero MPRIS commands", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -252,6 +334,7 @@ def main():
 
         verify_discovery(config, launch)
         verify_automatic_selection(config, launch)
+        verify_manual_selection(config, launch)
 
     loop.quit()
     thread.join(timeout=3)

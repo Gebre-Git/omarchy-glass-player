@@ -31,6 +31,17 @@ ShellRoot {
       return widget.opened
     }
 
+    function choose(sessionId: string): bool {
+      if (sessionId) {
+        const row = root.findItem(widget, sessionId)
+        if (!row) return false
+        row.choose()
+        return widget.selection.selectedId === sessionId && !widget.selection.automatic
+      }
+      root.findItem(widget, "autoMode").clicked()
+      return widget.selection.automatic
+    }
+
     function snapshot(): string {
       const sessions = root.findItem(widget, "playerSessions")
       const rows = sessions.contentItem.children[0].children
