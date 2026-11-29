@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Ui
+import "." as Plugin
 
 Panel {
   id: root
@@ -8,6 +9,9 @@ Panel {
   required property Item anchorItem
   required property Item hostWidget
   required property string title
+  // Quattro can load the widget and popup through different QML URLs.
+  // Pass the widget's selection instance across that boundary.
+  required property var selection
 
   manageIpc: false
 
@@ -20,8 +24,8 @@ Panel {
     open: root.opened
     centerOnBar: false
     focusTarget: keys
-    contentWidth: fittedContentWidth(label.implicitWidth + Style.space(12))
-    contentHeight: fittedContentHeight(label.implicitHeight + Style.space(8))
+    contentWidth: fittedContentWidth(Style.space(540))
+    contentHeight: fittedContentHeight(sessions.implicitHeight, Style.space(440))
 
     PanelKeyCatcher {
       id: keys
@@ -33,15 +37,13 @@ Panel {
         if (hostBar) hostBar.switchPanelFrom(root.hostWidget, direction)
       }
 
-      Text {
-        id: label
+      Plugin.PlayerSessions {
+        id: sessions
 
-        anchors.centerIn: parent
-        text: root.title
-        textFormat: Text.PlainText
-        color: root.barForeground
-        font.family: Style.fontFamily
-        font.pixelSize: Style.fontBaseSize
+        anchors.fill: parent
+        title: root.title
+        selection: root.selection
+        foreground: root.barForeground
       }
     }
   }

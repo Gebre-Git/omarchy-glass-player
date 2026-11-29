@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Ui
+import "." as Plugin
 
 BarWidget {
   id: root
@@ -8,6 +9,7 @@ BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
+  readonly property Plugin.PlayerSelection selection: Plugin.PlayerSelection
   readonly property string displayName: "Omarchy Glass Player"
   readonly property bool opened: popup.opened
   readonly property bool popoutSwitchClosing: popup.popoutSwitchClosing
@@ -31,7 +33,7 @@ BarWidget {
     }
   }
 
-  PlayerPopup {
+  Plugin.PlayerPopup {
     id: popup
 
     moduleName: root.moduleName
@@ -39,5 +41,6 @@ BarWidget {
     anchorItem: button
     hostWidget: root
     title: root.displayName
+    selection: root.selection
   }
 }
