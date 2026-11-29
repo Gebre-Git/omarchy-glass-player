@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.gebre-git.glass-player",
+  "name": "Omarchy Glass Player",
+  "version": "0.1.0",
+  "author": "Gebre-Git",
+  "description": "Music-note widget with an anchored popup for the Omarchy bar.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omarchy Glass Player",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd"
+  }
+}
