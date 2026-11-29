@@ -12,6 +12,7 @@ ShellRoot {
     id: sessions
     title: "Omarchy Glass Player"
     foreground: "white"
+    selection: Plugin.PlayerSelection
     width: 540
     height: 440
   }
@@ -27,7 +28,8 @@ ShellRoot {
           result.empty = row.text
         } else if (row.objectName.startsWith("org.mpris.MediaPlayer2.")) {
           const details = {}
-          for (const label of row.children) {
+          const content = row.children.find(child => child.objectName === "details")
+          for (const label of content.children) {
             if (label.objectName) details[label.objectName] = label.text
             if (label.objectName === "trackTitle") {
               details.titleIsPlainText = label.textFormat === Text.PlainText

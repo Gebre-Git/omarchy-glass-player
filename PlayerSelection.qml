@@ -10,6 +10,7 @@ QtObject {
 
   readonly property bool automatic: state.pinnedId === ""
   readonly property string selectedId: state.pinnedId || state.autoId
+  readonly property MprisPlayer selectedPlayer: state.sessions.get(selectedId)?.modelData ?? null
 
   property QtObject internals: QtObject {
     id: state

@@ -4,12 +4,16 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell.Services.Mpris
 import qs.Commons
+import qs.Commons as Commons
+import qs.Ui as Ui
+import "." as Plugin
 
 Flickable {
   id: root
 
   required property string title
   required property color foreground
+  required property Plugin.PlayerSelection selection
 
   implicitHeight: rows.implicitHeight
   contentWidth: width
@@ -19,9 +23,13 @@ Flickable {
 
   ScrollBar.vertical: ScrollBar {}
 
-  Translations {
+  Commons.Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
+  }
+
+  function playerName(player: MprisPlayer): string {
+    return player.identity || player.desktopEntry || strings.t("sessions.unnamed")
   }
 
   function playbackLabel(state: int): string {
@@ -65,6 +73,24 @@ Flickable {
     }
 
     DiagnosticText {
+      objectName: "selectionSummary"
+      text: {
+        const player = root.selection.selectedPlayer
+        if (!player) return strings.t("selection.autoEmpty")
+        const key = root.selection.automatic ? "selection.autoFollowing" : "selection.pinned"
+        return strings.t(key).arg(root.playerName(player))
+      }
+    }
+
+    Ui.Button {
+      objectName: "autoMode"
+      text: strings.t("selection.auto")
+      foreground: root.foreground
+      selected: root.selection.automatic
+      onClicked: root.selection.followAutomatically()
+    }
+
+    DiagnosticText {
       objectName: "emptyState"
       visible: sessions.count === 0
       text: strings.t("sessions.empty")
@@ -75,59 +101,99 @@ Flickable {
 
       model: Mpris.players
 
-      Column {
+      Item {
         id: row
 
         required property MprisPlayer modelData
+        readonly property bool selected: modelData.dbusName === root.selection.selectedId
+        readonly property int inset: Style.space(5)
 
         objectName: modelData.dbusName
         width: rows.width
-        spacing: Style.space(2)
+        implicitHeight: details.implicitHeight + inset * 2
 
-        DiagnosticText {
-          objectName: "heading"
-          text: strings.t("sessions.heading")
-            .arg(root.playbackLabel(row.modelData.playbackState))
-            .arg(row.modelData.identity || row.modelData.desktopEntry || strings.t("sessions.unnamed"))
-          font.bold: true
+        function choose() {
+          root.selection.pin(row.modelData.dbusName)
         }
 
-        DiagnosticText {
-          text: row.modelData.dbusName
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: root.playerName(modelData) + " (" + modelData.dbusName + ")"
+        Accessible.checked: selected
+        Accessible.onPressAction: row.choose()
+
+        Rectangle {
+          anchors.fill: parent
+          radius: Style.cornerRadius
+          color: hover.hovered ? Style.hoverFillFor(root.foreground, Commons.Color.accent)
+            : row.selected ? Style.selectedFillFor(root.foreground, Commons.Color.accent)
+            : "transparent"
         }
 
-        DiagnosticText {
-          objectName: "trackTitle"
-          text: row.modelData.trackTitle || strings.t("sessions.noTitle")
+        HoverHandler {
+          id: hover
+          cursorShape: Qt.PointingHandCursor
         }
 
-        DiagnosticText {
-          objectName: "transport"
-          text: strings.t("sessions.transport")
-            .arg(root.capability(row.modelData.canPlay))
-            .arg(root.capability(row.modelData.canPause))
-            .arg(root.capability(row.modelData.canSeek))
+        TapHandler {
+          onTapped: row.choose()
         }
 
-        DiagnosticText {
-          objectName: "navigation"
-          text: strings.t("sessions.navigation")
-            .arg(root.capability(row.modelData.canGoNext))
-            .arg(root.capability(row.modelData.canGoPrevious))
-        }
+        Column {
+          id: details
 
-        DiagnosticText {
-          objectName: "timeline"
-          text: strings.t("sessions.timeline")
-            .arg(row.modelData.positionSupported
-              ? root.measurement(row.modelData.position, "sessions.seconds")
-              : strings.t("sessions.unsupported"))
-            .arg(row.modelData.lengthSupported
-              ? root.measurement(row.modelData.length, "sessions.seconds")
-              : strings.t("sessions.unknown"))
-            .arg(row.modelData.volumeSupported
-              ? root.measurement(row.modelData.volume * 100, "sessions.percent")
-              : strings.t("sessions.unsupported"))
+          objectName: "details"
+          x: row.inset
+          y: row.inset
+          width: Math.max(0, row.width - row.inset * 2)
+          spacing: Style.space(2)
+
+          DiagnosticText {
+            objectName: "heading"
+            text: strings.t("sessions.heading")
+              .arg(root.playbackLabel(row.modelData.playbackState))
+              .arg(root.playerName(row.modelData))
+            font.bold: true
+          }
+
+          DiagnosticText {
+            text: row.selected
+              ? strings.t("selection.marked").arg(row.modelData.dbusName)
+              : row.modelData.dbusName
+          }
+
+          DiagnosticText {
+            objectName: "trackTitle"
+            text: row.modelData.trackTitle || strings.t("sessions.noTitle")
+          }
+
+          DiagnosticText {
+            objectName: "transport"
+            text: strings.t("sessions.transport")
+              .arg(root.capability(row.modelData.canPlay))
+              .arg(root.capability(row.modelData.canPause))
+              .arg(root.capability(row.modelData.canSeek))
+          }
+
+          DiagnosticText {
+            objectName: "navigation"
+            text: strings.t("sessions.navigation")
+              .arg(root.capability(row.modelData.canGoNext))
+              .arg(root.capability(row.modelData.canGoPrevious))
+          }
+
+          DiagnosticText {
+            objectName: "timeline"
+            text: strings.t("sessions.timeline")
+              .arg(row.modelData.positionSupported
+                ? root.measurement(row.modelData.position, "sessions.seconds")
+                : strings.t("sessions.unsupported"))
+              .arg(row.modelData.lengthSupported
+                ? root.measurement(row.modelData.length, "sessions.seconds")
+                : strings.t("sessions.unknown"))
+              .arg(row.modelData.volumeSupported
+                ? root.measurement(row.modelData.volume * 100, "sessions.percent")
+                : strings.t("sessions.unsupported"))
+          }
         }
       }
     }

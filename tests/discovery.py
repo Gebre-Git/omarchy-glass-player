@@ -131,7 +131,9 @@ def main():
         shell_path = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "shell"
         (stage / "Commons").symlink_to(shell_path / "Commons", target_is_directory=True)
         shutil.copy(ROOT / "tests/discovery.qml", stage / "shell.qml")
-        shutil.copy(ROOT / "PlayerSessions.qml", stage)
+        (stage / "Ui").symlink_to(shell_path / "Ui", target_is_directory=True)
+        for filename in ("qmldir", "PlayerSelection.qml", "PlayerSessions.qml"):
+            shutil.copy(ROOT / filename, stage)
         shutil.copytree(ROOT / "i18n", stage / "i18n")
         runtime = stage / "runtime"
         runtime.mkdir(mode=0o700)

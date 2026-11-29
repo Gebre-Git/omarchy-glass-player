@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Ui
+import "." as Plugin
 
 Panel {
   id: root
@@ -8,6 +9,7 @@ Panel {
   required property Item anchorItem
   required property Item hostWidget
   required property string title
+  required property Plugin.PlayerSelection selection
 
   manageIpc: false
 
@@ -33,11 +35,12 @@ Panel {
         if (hostBar) hostBar.switchPanelFrom(root.hostWidget, direction)
       }
 
-      PlayerSessions {
+      Plugin.PlayerSessions {
         id: sessions
 
         anchors.fill: parent
         title: root.title
+        selection: root.selection
         foreground: root.barForeground
       }
     }

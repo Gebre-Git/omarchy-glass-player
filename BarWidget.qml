@@ -41,5 +41,6 @@ BarWidget {
     anchorItem: button
     hostWidget: root
     title: root.displayName
+    selection: root.selection
   }
 }
