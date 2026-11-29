@@ -36,7 +36,7 @@ QtObject {
     let available = ""
     for (const [id, session] of state.sessions) {
       if (!available || id < available) available = id
-      if (session.modelData.isPlaying
+      if (session.playing
           && (session.startOrder > latest || (session.startOrder === latest && (!playing || id < playing)))) {
         playing = id
         latest = session.startOrder
@@ -55,14 +55,14 @@ QtObject {
     const current = state.sessions.get(state.autoId)
     state.sessions.set(session.sessionId, session)
 
-    if (session.modelData.isPlaying && !state.collectingStartup) {
+    if (session.playing && !state.collectingStartup) {
       root.recordStart(session)
-    } else if (session.modelData.isPlaying) {
+    } else if (session.playing) {
       // Startup players have no observed order. A real transition always
       // outranks this startup cohort.
       session.startOrder = 0
       if (!current || current.startOrder < 0
-          || (current.startOrder === 0 && current.modelData.isPlaying && session.sessionId < state.autoId)) {
+          || (current.startOrder === 0 && current.playing && session.sessionId < state.autoId)) {
         state.autoId = session.sessionId
       }
     } else if (!current || (state.collectingStartup && current.startOrder < 0 && session.sessionId < state.autoId)) {
@@ -93,17 +93,16 @@ QtObject {
     if (state.sessions.size > 0) state.collectingStartup = false
   }
 
-  component SessionObserver: Connections {
+  component SessionObserver: QtObject {
     id: session
 
     required property MprisPlayer modelData
     property string sessionId
     property int startOrder: -1
+    readonly property bool playing: modelData.isPlaying
 
-    target: modelData
-
-    function onPlaybackStateChanged() {
-      if (session.sessionId && session.modelData.isPlaying) root.recordStart(session)
+    onPlayingChanged: {
+      if (sessionId && playing) root.recordStart(session)
     }
   }
 

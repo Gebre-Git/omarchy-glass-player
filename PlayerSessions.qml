@@ -15,6 +15,7 @@ Flickable {
   required property color foreground
   required property Plugin.PlayerSelection selection
 
+  objectName: "playerSessions"
   implicitHeight: rows.implicitHeight
   contentWidth: width
   contentHeight: rows.implicitHeight

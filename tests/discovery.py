@@ -22,18 +22,20 @@ BASE = "org.mpris.MediaPlayer2"
 PLAYER = f"{BASE}.Player"
 PROPERTIES = "org.freedesktop.DBus.Properties"
 FIRST, SECOND = f"{BASE}.First", f"{BASE}.Second"
+CHROMIUM_A, CHROMIUM_B = f"{BASE}.chromium.Alpha", f"{BASE}.chromium.Beta"
+TELEGRAM, LATE = f"{BASE}.TelegramDesktop", f"{BASE}.Late"
 
 
 class Fixture(dbus.service.Object):
-    def __init__(self, name, with_measurements):
+    def __init__(self, name, with_measurements, status="Paused", identity="Shared name"):
         # Each player needs its own connection because they share an object path.
         self.bus = dbus.SessionBus(private=True)
         self.bus.set_exit_on_disconnect(False)
         bus_name = dbus.service.BusName(name, bus=self.bus, do_not_queue=True)
         super().__init__(bus_name, "/org/mpris/MediaPlayer2")
-        self.app = {"Identity": "Shared name", "DesktopEntry": "fixture"}
+        self.app = {"Identity": identity, "DesktopEntry": "fixture"}
         self.player = {
-            "PlaybackStatus": "Paused",
+            "PlaybackStatus": status,
             "CanControl": True,
             "CanPlay": True,
             "CanPause": True,
@@ -71,14 +73,16 @@ class Fixture(dbus.service.Object):
     def PropertiesChanged(self, interface, changed, invalidated):
         pass
 
+    def change(self, changed):
+        self.player.update(changed)
+        self.PropertiesChanged(PLAYER, changed, [])
+
     def update(self):
-        changed = {
+        self.change({
             "PlaybackStatus": "Playing",
             "Metadata": self.metadata("<b>Updated title</b>"),
             "CanGoNext": True,
-        }
-        self.player.update(changed)
-        self.PropertiesChanged(PLAYER, changed, [])
+        })
 
     def close(self):
         self.bus.close()
@@ -99,14 +103,18 @@ def on_bus(function, *args):
     return result.result(timeout=3)
 
 
+def shell_call(config, method, *args):
+    return subprocess.run(
+        ["qs", "ipc", "-p", str(config), "call", "discoveryTest", method, *args],
+        capture_output=True, text=True, timeout=3,
+    )
+
+
 def wait_for(config, description, matches):
     deadline = time.monotonic() + 6
     output = ""
     while time.monotonic() < deadline:
-        call = subprocess.run(
-            ["qs", "ipc", "-p", str(config), "call", "discoveryTest", "snapshot"],
-            capture_output=True, text=True, timeout=3,
-        )
+        call = shell_call(config, "snapshot")
         output = call.stdout.strip() or call.stderr.strip()
         try:
             state = json.loads(output)
@@ -120,6 +128,92 @@ def wait_for(config, description, matches):
     raise AssertionError(f"{description}: last snapshot was {output}")
 
 
+def verify_discovery(config, launch):
+    def empty(state):
+        return state["empty"] == "No media sessions available" and not state["players"]
+
+    def first_paused(state):
+        row = state["players"].get(FIRST, {})
+        return (
+            not state["empty"] and set(state["players"]) == {FIRST}
+            and row.get("heading") == "Shared name (Paused)"
+            and row.get("trackTitle") == "Track one"
+            and row.get("timeline") == "Position: 0.0 s · Duration: 60.0 s · Player volume: 0.0%"
+        )
+
+    with launch():
+        wait_for(config, "starts empty", empty)
+        first = on_bus(Fixture, FIRST, True)
+        wait_for(config, "discovers a paused player at position and volume zero", first_paused)
+
+    with launch():
+        wait_for(config, "loads a player already on the bus", first_paused)
+        second = on_bus(Fixture, SECOND, False)
+        wait_for(config, "adds a same-name session while the first is paused", lambda state:
+            set(state["players"]) == {FIRST, SECOND}
+            and state["players"][FIRST]["heading"] == state["players"][SECOND]["heading"]
+            and state["players"][SECOND]["timeline"] ==
+            "Position: Unsupported · Duration: Unknown · Player volume: Unsupported")
+        on_bus(first.update)
+        wait_for(config, "updates playback, title and capability on the same row", lambda state:
+            len(state["players"]) == 2
+            and state["players"][FIRST]["sameRow"]
+            and state["players"][FIRST]["heading"] == "Shared name (Playing)"
+            and state["players"][FIRST]["trackTitle"] == "<b>Updated title</b>"
+            and state["players"][FIRST]["titleIsPlainText"]
+            and state["players"][FIRST]["navigation"].startswith("Next: Reported"))
+        on_bus(first.close)
+        wait_for(config, "removes only the closed session", lambda state:
+            set(state["players"]) == {SECOND})
+        on_bus(second.close)
+        wait_for(config, "returns to the empty state after the last session closes", empty)
+
+
+def verify_automatic_selection(config, launch):
+    first = on_bus(Fixture, CHROMIUM_A, True, "Playing", "Chromium")
+    second = on_bus(Fixture, CHROMIUM_B, True, "Playing", "Chromium")
+    with launch():
+        wait_for(config, "startup ties between playing Chromium sessions use the D-Bus name", lambda state:
+            set(state["players"]) == {CHROMIUM_A, CHROMIUM_B}
+            and state["automatic"] and state["summary"] == "Auto follows Chromium"
+            and state["selectedId"] == CHROMIUM_A and state["players"][CHROMIUM_A]["selected"]
+            and not state["players"][CHROMIUM_B]["selected"])
+        telegram = on_bus(Fixture, TELEGRAM, True, "Paused", "Telegram Desktop")
+        wait_for(config, "a newly discovered paused session keeps the current choice", lambda state:
+            TELEGRAM in state["players"] and state["selectedId"] == CHROMIUM_A)
+
+        assert shell_call(config, "showPopup", "false").stdout.strip() == "false"
+        on_bus(telegram.change, {"PlaybackStatus": "Playing"})
+        wait_for(config, "Auto follows a playback start while the popup is closed", lambda state:
+            not state["popupOpen"] and state["selectedId"] == TELEGRAM)
+        assert shell_call(config, "showPopup", "true").stdout.strip() == "true"
+        wait_for(config, "reopening the popup preserves the background choice", lambda state:
+            state["summary"] == "Auto follows Telegram Desktop"
+            and state["players"][TELEGRAM]["selected"])
+
+        on_bus(telegram.change, {"PlaybackStatus": "Paused"})
+        wait_for(config, "pausing the selected player keeps it selected", lambda state:
+            state["selectedId"] == TELEGRAM
+            and state["players"][TELEGRAM]["heading"] == "Telegram Desktop (Paused)")
+        on_bus(first.change, {
+            "Metadata": Fixture.metadata("Different title"),
+            "Volume": 0.5,
+            "Position": dbus.Int64(3_000_000),
+        })
+        wait_for(config, "unselected metadata and measurements never steal selection", lambda state:
+            state["selectedId"] == TELEGRAM
+            and state["players"][CHROMIUM_A]["trackTitle"] == "Different title"
+            and state["players"][CHROMIUM_A]["timeline"].endswith("Player volume: 50.0%"))
+
+        # Allow the initial asynchronous discovery window to finish.
+        time.sleep(0.3)
+        late = on_bus(Fixture, LATE, True, "Playing", "Late player")
+        wait_for(config, "a newly discovered player already playing takes over", lambda state:
+            state["selectedId"] == LATE and state["players"][LATE]["selected"])
+        for player in (first, second, telegram, late):
+            on_bus(player.close)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -131,8 +225,10 @@ def main():
         shell_path = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "shell"
         (stage / "Commons").symlink_to(shell_path / "Commons", target_is_directory=True)
         shutil.copy(ROOT / "tests/discovery.qml", stage / "shell.qml")
-        (stage / "Ui").symlink_to(shell_path / "Ui", target_is_directory=True)
-        for filename in ("qmldir", "PlayerSelection.qml", "PlayerSessions.qml"):
+        shutil.copytree(shell_path / "Ui", stage / "Ui")
+        shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "Ui")
+        for filename in ("qmldir", "BarWidget.qml", "PlayerPopup.qml",
+                         "PlayerSelection.qml", "PlayerSessions.qml"):
             shutil.copy(ROOT / filename, stage)
         shutil.copytree(ROOT / "i18n", stage / "i18n")
         runtime = stage / "runtime"
@@ -154,44 +250,8 @@ def main():
                     shell.terminate()
                     shell.wait(timeout=3)
 
-        def empty(state):
-            return state == {"empty": "No media sessions available", "players": {}}
-
-        def first_paused(state):
-            row = state["players"].get(FIRST, {})
-            return (
-                not state["empty"] and set(state["players"]) == {FIRST}
-                and row.get("heading") == "Shared name (Paused)"
-                and row.get("trackTitle") == "Track one"
-                and row.get("timeline") == "Position: 0.0 s · Duration: 60.0 s · Player volume: 0.0%"
-            )
-
-        with launch():
-            wait_for(config, "starts empty", empty)
-            first = on_bus(Fixture, FIRST, True)
-            wait_for(config, "discovers a paused player at position and volume zero", first_paused)
-
-        with launch():
-            wait_for(config, "loads a player already on the bus", first_paused)
-            second = on_bus(Fixture, SECOND, False)
-            wait_for(config, "adds a same-name session while the first is paused", lambda state:
-                set(state["players"]) == {FIRST, SECOND}
-                and state["players"][FIRST]["heading"] == state["players"][SECOND]["heading"]
-                and state["players"][SECOND]["timeline"] ==
-                "Position: Unsupported · Duration: Unknown · Player volume: Unsupported")
-            on_bus(first.update)
-            wait_for(config, "updates playback, title and capability on the same row", lambda state:
-                len(state["players"]) == 2
-                and state["players"][FIRST]["sameRow"]
-                and state["players"][FIRST]["heading"] == "Shared name (Playing)"
-                and state["players"][FIRST]["trackTitle"] == "<b>Updated title</b>"
-                and state["players"][FIRST]["titleIsPlainText"]
-                and state["players"][FIRST]["navigation"].startswith("Next: Reported"))
-            on_bus(first.close)
-            wait_for(config, "removes only the closed session", lambda state:
-                set(state["players"]) == {SECOND})
-            on_bus(second.close)
-            wait_for(config, "returns to the empty state after the last session closes", empty)
+        verify_discovery(config, launch)
+        verify_automatic_selection(config, launch)
 
     loop.quit()
     thread.join(timeout=3)
