@@ -6,14 +6,13 @@ import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui as Ui
-import "." as Plugin
 
 Flickable {
   id: root
 
   required property string title
   required property color foreground
-  required property Plugin.PlayerSelection selection
+  required property var selection
 
   objectName: "playerSessions"
   implicitHeight: rows.implicitHeight

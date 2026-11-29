@@ -9,7 +9,9 @@ Panel {
   required property Item anchorItem
   required property Item hostWidget
   required property string title
-  required property Plugin.PlayerSelection selection
+  // Quattro can load the widget and popup through different QML URLs.
+  // Pass the widget's selection instance across that boundary.
+  required property var selection
 
   manageIpc: false
 
