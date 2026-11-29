@@ -20,8 +20,8 @@ Panel {
     open: root.opened
     centerOnBar: false
     focusTarget: keys
-    contentWidth: fittedContentWidth(label.implicitWidth + Style.space(12))
-    contentHeight: fittedContentHeight(label.implicitHeight + Style.space(8))
+    contentWidth: fittedContentWidth(Style.space(540))
+    contentHeight: fittedContentHeight(sessions.implicitHeight, Style.space(440))
 
     PanelKeyCatcher {
       id: keys
@@ -33,15 +33,12 @@ Panel {
         if (hostBar) hostBar.switchPanelFrom(root.hostWidget, direction)
       }
 
-      Text {
-        id: label
+      PlayerSessions {
+        id: sessions
 
-        anchors.centerIn: parent
-        text: root.title
-        textFormat: Text.PlainText
-        color: root.barForeground
-        font.family: Style.fontFamily
-        font.pixelSize: Style.fontBaseSize
+        anchors.fill: parent
+        title: root.title
+        foreground: root.barForeground
       }
     }
   }

@@ -1,0 +1,17 @@
+{
+  "sessions.empty": "No media sessions available",
+  "sessions.unnamed": "Unnamed player",
+  "sessions.noTitle": "No title reported",
+  "sessions.playing": "Playing",
+  "sessions.paused": "Paused",
+  "sessions.stopped": "Stopped",
+  "sessions.reported": "Reported",
+  "sessions.unsupported": "Unsupported",
+  "sessions.unknown": "Unknown",
+  "sessions.heading": "%2 (%1)",
+  "sessions.transport": "Play: %1 · Pause: %2 · Seek: %3",
+  "sessions.navigation": "Next: %1 · Previous: %2",
+  "sessions.timeline": "Position: %1 · Duration: %2 · Player volume: %3",
+  "sessions.seconds": "%1 s",
+  "sessions.percent": "%1%"
+}
