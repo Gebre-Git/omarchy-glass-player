@@ -1,16 +1,19 @@
 # Omarchy Glass Player
 
-Step 1 adds a music-note button and a small, theme-native popup to the Omarchy
-Quattro bar. The popup displays “Omarchy Glass Player”. Click the note to open
-it, then click it again, press Escape, or click outside to dismiss it.
+Omarchy Glass Player adds a music-note button and a theme-native popup to the
+Omarchy Quattro bar. Click the note to open it, then click it again, press
+Escape, or click outside to dismiss it.
 
-Media discovery, playback controls, sliders, and liquid-glass styling are
-planned for later steps.
+Phase 1, Step 2 shows one diagnostic row per MPRIS session through Quickshell's
+native model. The D-Bus name identifies sessions that share a display name.
+Playback and metadata changes update the existing rows while the popup is open.
+Source selection, playback controls, sliders, and audio-stream volume fallback
+are planned for later steps.
 
 ## Validate
 
 Run from the repository root. These commands were checked against the installed
-Omarchy 4.5.0-3 plugin contract and Qt 6 tools. The temporary `qs` import root
+Omarchy 4.5.0-3 plugin contract, Quickshell 0.3.2, and Qt 6 tools. The temporary `qs` import root
 lets standalone `qmllint` resolve the shell modules.
 
 ```bash
@@ -18,9 +21,10 @@ omarchy plugin validate .
 (
   set -eu
   lint_imports=$(mktemp -d)
-  trap 'rm -f -- "$lint_imports/qs"; rmdir -- "$lint_imports"' EXIT
+  trap 'unlink "$lint_imports/qs"; rmdir -- "$lint_imports"' EXIT
   ln -s "${OMARCHY_PATH:-/usr/share/omarchy}/shell" "$lint_imports/qs"
-  /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" BarWidget.qml PlayerPopup.qml
+  /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" \
+    BarWidget.qml PlayerPopup.qml PlayerSessions.qml
 )
 ```
 
@@ -30,8 +34,6 @@ The manifest uses the bar-widget entry point described in the
 ## Install locally
 
 Run from the repository root in a terminal inside your Omarchy desktop session.
-The copy and manifest validation were tested in an isolated directory. Rescan,
-enable, and desktop verification require access to the running shell.
 
 ```bash
 plugin_id=io.github.gebre-git.glass-player
@@ -39,7 +41,8 @@ plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
-  install -m 644 manifest.json BarWidget.qml PlayerPopup.qml "$plugin_dir/" &&
+  install -m 644 manifest.json BarWidget.qml PlayerPopup.qml PlayerSessions.qml "$plugin_dir/" &&
+  install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
   omarchy plugin validate "$plugin_dir" &&
   omarchy-shell shell rescanPlugins
 ```
@@ -54,8 +57,9 @@ omarchy plugin enable "$plugin_id" --section centerEnd --index 0
 omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id) | {id, enabled}'
 ```
 
-To refresh a local copy after editing the source, rerun the `install`,
-`validate`, and `rescanPlugins` commands above.
+To refresh your local copy, rerun both `install` commands, `omarchy plugin validate`,
+and `omarchy-shell shell rescanPlugins`. If the open popup still shows stale
+content after those steps, run `omarchy restart shell`.
 
 ## Verify on the desktop
 
@@ -71,6 +75,33 @@ messages about the plugin or its QML files.
 ```bash
 qs log -p "${OMARCHY_PATH:-/usr/share/omarchy}/shell" -t 100
 ```
+
+## Verify discovery
+
+Run the fixture check from the repository root with Quickshell, `dbus-run-session`,
+`python-dbus`, and `python-gobject` installed.
+
+```bash
+python tests/discovery.py
+```
+
+The test launches the production diagnostic list offscreen on a private D-Bus
+session. It covers an empty bus, late and pre-existing players, duplicate names,
+in-place updates, paused position zero, muted volume zero, and removal back to
+the empty state.
+
+On the desktop, start a YouTube playlist in Chromium, a music file in Telegram
+Desktop, or a local track in mpv with the `mpv-mpris` plugin. Leave the popup
+open while starting or closing a player. Change a track or pause in the player
+and watch the same D-Bus row update. With every MPRIS session closed, the popup
+shows “No media sessions available”.
+
+“Reported” means that Quickshell received a positive capability flag for the
+current session state. “Unsupported” means the action or property is unavailable
+for that session. “Unknown” means the API did not establish a value, such as
+when the track metadata has no duration. Position shows the latest sample
+provided by Quickshell. Player volume is the MPRIS value. The popup issues no
+playback or volume commands.
 
 ## Remove
 
