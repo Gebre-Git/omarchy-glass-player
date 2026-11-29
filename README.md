@@ -4,11 +4,29 @@ Omarchy Glass Player adds a music-note button and a theme-native popup to the
 Omarchy Quattro bar. Click the note to open it, then click it again, press
 Escape, or click outside to dismiss it.
 
-Phase 1, Step 2 shows one diagnostic row per MPRIS session through Quickshell's
-native model. The D-Bus name identifies sessions that share a display name.
-Playback and metadata changes update the existing rows while the popup is open.
-Source selection, playback controls, sliders, and audio-stream volume fallback
-are planned for later steps.
+Phase 1, Step 3 adds Auto and pinned player selection to the diagnostic MPRIS
+rows. The D-Bus name identifies sessions that share a display name. Playback
+controls, sliders, and audio-stream volume fallback are planned for later steps.
+
+## Player selection
+
+- Auto follows the latest observed playback start, including a newly discovered
+  player that's already playing. Tracking continues while the popup is closed.
+  The selected player keeps its selection when paused. Changes to track
+  metadata, artwork, position, and volume leave the selection alone.
+- Click a row to pin that exact D-Bus session. The popup shows either
+  “Auto follows …” or “Pinned …” and marks the chosen row. Click **Auto** to
+  return to the choice kept up to date in the background. Selection only changes
+  what the plugin follows.
+- If the selected player exits, the plugin clears any pin and favors the
+  most recently observed playing session. If none are playing it uses the first
+  D-Bus name in lexicographic order. When the last session exits the selection
+  clears. A returning player starts fresh, even if it reuses the same name.
+- At startup, already-playing sessions with no known start order tie-break by
+  D-Bus name, with the same name order as the fallback when nothing is playing.
+  When Quickshell starts with an empty model, the first 250 ms allow its
+  initial asynchronous discovery to settle. Observed playback transitions
+  take priority during that window.
 
 ## Validate
 
@@ -24,7 +42,8 @@ omarchy plugin validate .
   trap 'unlink "$lint_imports/qs"; rmdir -- "$lint_imports"' EXIT
   ln -s "${OMARCHY_PATH:-/usr/share/omarchy}/shell" "$lint_imports/qs"
   /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" \
-    BarWidget.qml PlayerPopup.qml PlayerSessions.qml
+    "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
+    "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml"
 )
 ```
 
@@ -41,7 +60,8 @@ plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
-  install -m 644 manifest.json BarWidget.qml PlayerPopup.qml PlayerSessions.qml "$plugin_dir/" &&
+  install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
+    PlayerSelection.qml PlayerSessions.qml "$plugin_dir/" &&
   install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
   omarchy plugin validate "$plugin_dir" &&
   omarchy-shell shell rescanPlugins
@@ -76,7 +96,7 @@ messages about the plugin or its QML files.
 qs log -p "${OMARCHY_PATH:-/usr/share/omarchy}/shell" -t 100
 ```
 
-## Verify discovery
+## Verify discovery and selection
 
 Run the fixture check from the repository root with Quickshell, `dbus-run-session`,
 `python-dbus`, and `python-gobject` installed.
@@ -85,16 +105,23 @@ Run the fixture check from the repository root with Quickshell, `dbus-run-sessio
 python tests/discovery.py
 ```
 
-The test launches the production diagnostic list offscreen on a private D-Bus
-session. It covers an empty bus, late and pre-existing players, duplicate names,
-in-place updates, paused position zero, muted volume zero, and removal back to
-the empty state.
+The test launches the production widget, popup logic, and diagnostic list
+offscreen on a private D-Bus session, with a stand-in for the popup window.
+The fixtures cover discovery and removal, duplicate names, startup ties,
+automatic handoff while the popup is closed, pinning, and recovery when
+sessions exit. They also check that selection sends zero MPRIS commands.
 
 On the desktop, start a YouTube playlist in Chromium, a music file in Telegram
 Desktop, or a local track in mpv with the `mpv-mpris` plugin. Leave the popup
 open while starting or closing a player. Change a track or pause in the player
 and watch the same D-Bus row update. With every MPRIS session closed, the popup
 shows “No media sessions available”.
+
+On Omarchy 4.5.0-3 with Quickshell 0.3.2, the live popup followed Chromium,
+then followed Telegram when Telegram started while the popup was closed.
+To repeat that check, play Chromium, close the popup, start music in Telegram,
+and reopen it. Click the Chromium row, pause and resume the music in Telegram,
+and confirm Chromium remains pinned. Click **Auto** to follow Telegram again.
 
 “Reported” means that Quickshell received a positive capability flag for the
 current session state. “Unsupported” means the action or property is unavailable
