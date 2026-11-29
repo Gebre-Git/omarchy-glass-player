@@ -15,21 +15,74 @@ QtObject {
 
     property var sessions: new Map()
     property string autoId: ""
+    property int startSerial: 0
+    property bool collectingStartup: true
   }
 
   function preferredSession(): string {
     let playing = ""
+    let latest = -1
     let available = ""
-    for (const [id, player] of state.sessions) {
+    for (const [id, session] of state.sessions) {
       if (!available || id < available) available = id
-      if (player.isPlaying && (!playing || id < playing)) playing = id
+      if (session.modelData.isPlaying
+          && (session.startOrder > latest || (session.startOrder === latest && (!playing || id < playing)))) {
+        playing = id
+        latest = session.startOrder
+      }
     }
     return playing || available
   }
 
-  component SessionObserver: QtObject {
+  function recordStart(session: SessionObserver) {
+    session.startOrder = ++state.startSerial
+    state.autoId = session.sessionId
+  }
+
+  function observeSession(session: SessionObserver) {
+    session.sessionId = session.modelData.dbusName
+    const current = state.sessions.get(state.autoId)
+    state.sessions.set(session.sessionId, session)
+
+    if (session.modelData.isPlaying && !state.collectingStartup) {
+      root.recordStart(session)
+    } else if (session.modelData.isPlaying) {
+      // Startup players have no observed order. A real transition always
+      // outranks this startup cohort.
+      session.startOrder = 0
+      if (!current || current.startOrder < 0
+          || (current.startOrder === 0 && current.modelData.isPlaying && session.sessionId < state.autoId)) {
+        state.autoId = session.sessionId
+      }
+    } else if (!current || (state.collectingStartup && current.startOrder < 0 && session.sessionId < state.autoId)) {
+      state.autoId = session.sessionId
+    }
+  }
+
+  // Quickshell publishes ready players individually and has no initial-scan
+  // completion signal. Give cold startup replies a short window to settle.
+  property Timer startupWindow: Timer {
+    interval: 250
+    running: state.collectingStartup
+    onTriggered: state.collectingStartup = false
+  }
+
+  Component.onCompleted: {
+    if (state.sessions.size > 0) state.collectingStartup = false
+  }
+
+  component SessionObserver: Connections {
+    id: session
+
     required property MprisPlayer modelData
     property string sessionId
+    property int startOrder: -1
+
+    target: modelData
+
+    function onPlaybackStateChanged() {
+      if (session.sessionId && session.modelData.isPlaying) root.recordStart(session)
+    }
   }
 
   property Instantiator observers: Instantiator {
@@ -37,10 +90,7 @@ QtObject {
     delegate: SessionObserver {}
 
     onObjectAdded: function(index, object) {
-      const observer = object as SessionObserver
-      observer.sessionId = observer.modelData.dbusName
-      state.sessions.set(observer.sessionId, observer.modelData)
-      state.autoId = root.preferredSession()
+      root.observeSession(object as SessionObserver)
     }
 
     onObjectRemoved: function(index, object) {
