@@ -8,15 +8,25 @@ import Quickshell.Services.Mpris
 QtObject {
   id: root
 
-  readonly property string selectedId: state.autoId
+  readonly property bool automatic: state.pinnedId === ""
+  readonly property string selectedId: state.pinnedId || state.autoId
 
   property QtObject internals: QtObject {
     id: state
 
     property var sessions: new Map()
     property string autoId: ""
+    property string pinnedId: ""
     property int startSerial: 0
     property bool collectingStartup: true
+  }
+
+  function pin(sessionId: string) {
+    if (state.sessions.has(sessionId)) state.pinnedId = sessionId
+  }
+
+  function followAutomatically() {
+    state.pinnedId = ""
   }
 
   function preferredSession(): string {
