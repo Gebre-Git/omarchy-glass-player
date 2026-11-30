@@ -19,8 +19,8 @@ Column {
 
   readonly property real duration: player?.lengthSupported && Number.isFinite(player.length) && player.length > 0
     ? player.length : NaN
-  readonly property real elapsed: active && player?.positionSupported
-    && Number.isFinite(player.position) && player.position >= 0 ? player.position : NaN
+  property real elapsed: NaN
+  property bool waitingForPosition: false
   readonly property bool hasDuration: Number.isFinite(duration)
   readonly property bool hasElapsed: Number.isFinite(elapsed)
 
@@ -31,6 +31,46 @@ Column {
     if (url.length <= 4096 && url.startsWith("file:///")) return url
     if (url.length <= 4 * 1024 * 1024 && /^data:image\/(?:jpeg|png|webp|gif|avif);base64,/i.test(url)) return url
     return ""
+  }
+
+  function refreshPosition() {
+    // Quickshell computes the current position whenever its getter is read.
+    const position = active && player?.positionSupported && !waitingForPosition ? player.position : NaN
+    elapsed = Number.isFinite(position) && position >= 0 ? position : NaN
+  }
+
+  function resetPosition() {
+    waitingForPosition = false
+    refreshPosition()
+  }
+
+  onPlayerChanged: resetPosition()
+  onActiveChanged: resetPosition()
+  Component.onCompleted: refreshPosition()
+
+  Connections {
+    target: root.active ? root.player : null
+
+    function onPositionChanged() {
+      root.waitingForPosition = false
+      root.refreshPosition()
+    }
+    function onPositionSupportedChanged() { root.refreshPosition() }
+    function onPlaybackStateChanged() { root.refreshPosition() }
+    function onPostTrackChanged() {
+      // Do not display the previous track's position while Quickshell asks
+      // for a fresh sample for this track.
+      root.waitingForPosition = true
+      root.refreshPosition()
+    }
+  }
+
+  Timer {
+    interval: 250
+    repeat: true
+    running: root.active && !!root.player?.isPlaying && !!root.player.positionSupported
+             && !root.waitingForPosition
+    onTriggered: root.refreshPosition()
   }
 
   function formatTime(seconds: real): string {

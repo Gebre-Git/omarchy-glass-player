@@ -6,6 +6,7 @@ import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui as Ui
+import "." as Plugin
 
 Flickable {
   id: root
@@ -74,7 +75,7 @@ Flickable {
       font.bold: true
     }
 
-    NowPlaying {
+    Plugin.NowPlaying {
       width: rows.width
       player: root.selectedPlayer
       active: root.panelOpen
