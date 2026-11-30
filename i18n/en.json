@@ -20,5 +20,6 @@
   "selection.pinned": "Pinned %1",
   "selection.marked": "%1 · Selected",
   "nowPlaying.noPlayer": "No player available",
-  "nowPlaying.unknownTitle": "Unknown track title"
+  "nowPlaying.unknownTitle": "Unknown track title",
+  "nowPlaying.noArtwork": "No artwork"
 }

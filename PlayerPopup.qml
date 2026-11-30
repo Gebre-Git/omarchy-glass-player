@@ -43,6 +43,7 @@ Panel {
         anchors.fill: parent
         title: root.title
         selection: root.selection
+        panelOpen: root.opened
         foreground: root.barForeground
       }
     }

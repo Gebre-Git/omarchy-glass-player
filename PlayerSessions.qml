@@ -13,6 +13,7 @@ Flickable {
   required property string title
   required property color foreground
   required property var selection
+  required property bool panelOpen
   readonly property MprisPlayer selectedPlayer: selection.selectedPlayer
 
   objectName: "playerSessions"
@@ -76,6 +77,7 @@ Flickable {
     NowPlaying {
       width: rows.width
       player: root.selectedPlayer
+      active: root.panelOpen
       sourceName: player ? root.playerName(player) : ""
       foreground: root.foreground
     }
