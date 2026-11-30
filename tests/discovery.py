@@ -582,6 +582,63 @@ def verify_transport_toggle(config, launch):
     print("PASS: exact Play and Pause commands, no optimistic state, and zero commands to the other player", flush=True)
 
 
+def verify_queue_controls(config, launch):
+    playlist = on_bus(Fixture, FIRST, True, "Paused", "Playlist")
+    on_bus(playlist.change, {
+        "CanGoPrevious": True, "CanGoNext": True,
+        "Metadata": Fixture.metadata("Playlist track A", duration=60_000_000),
+    })
+    previous_only = on_bus(Fixture, TELEGRAM, True, "Paused", "Telegram Desktop")
+    on_bus(previous_only.change, {"CanGoPrevious": True, "CanGoNext": False})
+    no_skips = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    players = (playlist, previous_only, no_skips)
+
+    def select(session, previous, next_track):
+        assert shell_call(config, "choose", session).stdout.strip() == "true"
+        wait_for(config, f"{session} reports independent skip capabilities", lambda state:
+            state["session"] == session and state["popupOpen"]
+            and state["Previous"]["enabled"] == previous and state["Next"]["enabled"] == next_track
+            and state["Previous"]["label"] == state["Previous"]["tooltip"] == "Previous"
+            and state["Next"]["label"] == state["Next"]["tooltip"] == "Next", method="transport")
+
+    with launch():
+        wait_for(config, "three queue-capability fixtures are discovered", lambda state:
+            set(state["players"]) == {FIRST, TELEGRAM, CHROMIUM_A})
+        select(FIRST, True, True)
+        transport_input(config, "Next")
+        assert_commands(players, (FIRST, "Next"))
+        now = json.loads(shell_call(config, "nowPlaying").stdout)
+        assert now["title"] == "Playlist track A", now
+        on_bus(playlist.change, {"Metadata": Fixture.metadata("Playlist track B", duration=75_000_000)})
+        wait_for(config, "source-reported Next updates the Now Playing title", lambda state:
+            state["id"] == FIRST and state["title"] == "Playlist track B", method="nowPlaying")
+        transport_input(config, "Previous")
+        assert_commands(players, (FIRST, "Next"), (FIRST, "Previous"))
+        on_bus(playlist.change, {"Metadata": Fixture.metadata("Playlist track A", duration=60_000_000)})
+        wait_for(config, "source-reported Previous restores the first title", lambda state:
+            state["id"] == FIRST and state["title"] == "Playlist track A", method="nowPlaying")
+
+        select(TELEGRAM, True, False)
+        transport_input(config, "Next")
+        assert_commands(players, (FIRST, "Next"), (FIRST, "Previous"))
+        transport_input(config, "Previous", "press")
+        wait_for(config, "the enabled Previous button receives the press", lambda state:
+            state["Previous"]["held"], method="transport")
+        transport_input(config, "Previous", "release")
+        assert_commands(players, (FIRST, "Next"), (FIRST, "Previous"), (TELEGRAM, "Previous"))
+
+        select(CHROMIUM_A, False, False)
+        transport_input(config, "Previous")
+        transport_input(config, "Next")
+        assert_commands(players, (FIRST, "Next"), (FIRST, "Previous"), (TELEGRAM, "Previous"))
+        assert json.loads(shell_call(config, "transport").stdout)["popupOpen"]
+
+        for player in players:
+            on_bus(player.close)
+
+    print("PASS: disabled skip clicks send nothing and enabled clicks reach only their source", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -624,6 +681,7 @@ def main():
         verify_now_playing_metadata(config, launch, stage)
         verify_now_playing_progress(config, launch)
         verify_transport_toggle(config, launch)
+        verify_queue_controls(config, launch)
 
     loop.quit()
     thread.join(timeout=3)

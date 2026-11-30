@@ -16,6 +16,10 @@ Item {
   height: contentHeight
   visible: open
 
+  // Match the native card's input shield so a click on disabled content
+  // cannot reach the bar icon behind the stand-in.
+  MouseArea { anchors.fill: parent }
+
   function fittedContentWidth(value) { return value }
   function fittedContentHeight(value, cap) { return Math.min(value, cap) }
 }
