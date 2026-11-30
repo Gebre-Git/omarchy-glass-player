@@ -14,6 +14,13 @@ Column {
   required property string sourceName
   required property color foreground
 
+  readonly property bool transportPlaying: player?.isPlaying ?? false
+  readonly property bool canPlay: player?.canPlay ?? false
+  readonly property bool canPause: player?.canPause ?? false
+  readonly property bool canPrevious: player?.canGoPrevious ?? false
+  readonly property bool canNext: player?.canGoNext ?? false
+  readonly property bool canTogglePlayback: transportPlaying ? canPause : canPlay
+
   readonly property string artworkUrl: active && player ? localArtwork(player.trackArtUrl) : ""
   readonly property string artistName: player ? player.trackArtist.trim() || player.trackAlbumArtist.trim() : ""
 
