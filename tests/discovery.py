@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import zlib
+from collections import Counter
 from concurrent.futures import Future
 from contextlib import contextmanager
 
@@ -35,6 +36,7 @@ class Fixture(dbus.service.Object):
         # Each player needs its own connection because they share an object path.
         self.bus = dbus.SessionBus(private=True)
         self.bus.set_exit_on_disconnect(False)
+        self.name = name
         self.commands = []
         self.bus.add_message_filter(self.record_command)
         bus_name = dbus.service.BusName(name, bus=self.bus, do_not_queue=True)
@@ -60,7 +62,7 @@ class Fixture(dbus.service.Object):
             interface = message.get_interface()
             member = message.get_member()
             if interface in (BASE, PLAYER) or (interface == PROPERTIES and member == "Set"):
-                self.commands.append(member)
+                self.commands.append((self.name, member))
         return dbus.lowlevel.HANDLER_RESULT_NOT_YET_HANDLED
 
     @staticmethod
@@ -97,6 +99,24 @@ class Fixture(dbus.service.Object):
     def change(self, changed):
         self.player.update(changed)
         self.PropertiesChanged(PLAYER, changed, [])
+
+    # Leave state and metadata unchanged until a test explicitly reports a
+    # player update. This makes optimistic UI state detectable.
+    @dbus.service.method(PLAYER, in_signature="", out_signature="")
+    def Play(self):
+        pass
+
+    @dbus.service.method(PLAYER, in_signature="", out_signature="")
+    def Pause(self):
+        pass
+
+    @dbus.service.method(PLAYER, in_signature="", out_signature="")
+    def Previous(self):
+        pass
+
+    @dbus.service.method(PLAYER, in_signature="", out_signature="")
+    def Next(self):
+        pass
 
     @dbus.service.signal(PLAYER, signature="x")
     def Seeked(self, position):
@@ -138,6 +158,22 @@ def shell_call(config, method, *args):
         ["qs", "ipc", "-p", str(config), "call", "discoveryTest", method, *args],
         capture_output=True, text=True, timeout=3,
     )
+
+
+def assert_commands(players, *commands):
+    expected = Counter(commands)
+
+    def read():
+        return Counter(command for player in players for command in player.commands)
+
+    deadline = time.monotonic() + 3
+    observed = on_bus(read)
+    while observed != expected and not (observed - expected) and time.monotonic() < deadline:
+        time.sleep(0.04)
+        observed = on_bus(read)
+    # Keep listening after the expected call to catch any duplicate dispatch.
+    time.sleep(0.1)
+    assert on_bus(read) == expected, f"expected {expected}, observed {on_bus(read)}"
 
 
 def wait_for(config, description, matches, *, method="snapshot"):
@@ -493,6 +529,183 @@ def verify_now_playing_progress(config, launch):
     print("PASS: Now Playing sends zero playback, seek, or volume commands", flush=True)
 
 
+def transport_input(config, action, phase="click", *, keyboard=False):
+    result = shell_call(config, "transportInput", action, phase, str(keyboard).lower())
+    assert result.stdout.strip() == "true", result.stdout or result.stderr
+
+
+def verify_transport_toggle(config, launch):
+    telegram = on_bus(Fixture, TELEGRAM, True, "Playing", "Telegram Desktop")
+    on_bus(telegram.change, {"Metadata": Fixture.metadata("Zero duration song", duration=0)})
+    other = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    players = (telegram, other)
+
+    with launch():
+        wait_for(config, "playing Telegram starts with an enabled Pause button at zero duration", lambda state:
+            state["session"] == TELEGRAM and state["popupOpen"]
+            and state["PlayPause"]["enabled"] and state["PlayPause"]["label"] == "Pause"
+            and state["PlayPause"]["tooltip"] == "Pause", method="transport")
+        playing = json.loads(shell_call(config, "transport").stdout)
+        transport_input(config, "PlayPause")
+        assert_commands(players, (TELEGRAM, "Pause"))
+        after_click = json.loads(shell_call(config, "transport").stdout)
+        assert after_click == playing, after_click
+
+        on_bus(telegram.change, {"PlaybackStatus": "Paused"})
+        wait_for(config, "source-reported pause updates the icon and accessible label", lambda state:
+            state["popupOpen"] and state["PlayPause"]["enabled"]
+            and state["PlayPause"]["label"] == "Play" and state["PlayPause"]["tooltip"] == "Play"
+            and state["PlayPause"]["glyph"] != playing["PlayPause"]["glyph"], method="transport")
+        transport_input(config, "PlayPause", keyboard=True)
+        assert_commands(players, (TELEGRAM, "Pause"), (TELEGRAM, "Play"))
+
+        on_bus(telegram.change, {"PlaybackStatus": "Playing", "CanPause": False})
+        wait_for(config, "CanPause disables Pause while playing", lambda state:
+            state["PlayPause"]["label"] == "Pause" and not state["PlayPause"]["enabled"], method="transport")
+        transport_input(config, "PlayPause")
+        transport_input(config, "PlayPause", keyboard=True)
+
+        on_bus(telegram.change, {"PlaybackStatus": "Paused", "CanPlay": False})
+        wait_for(config, "CanPlay disables Play while paused", lambda state:
+            state["PlayPause"]["label"] == "Play" and not state["PlayPause"]["enabled"], method="transport")
+        transport_input(config, "PlayPause")
+        assert_commands(players, (TELEGRAM, "Pause"), (TELEGRAM, "Play"))
+
+        on_bus(telegram.change, {"PlaybackStatus": "Stopped", "CanPlay": True})
+        wait_for(config, "stopped playback offers Play", lambda state:
+            state["popupOpen"] and state["PlayPause"]["label"] == "Play"
+            and state["PlayPause"]["enabled"], method="transport")
+        # Transport commands above were sent only to the displayed session.
+        for player in players:
+            on_bus(player.close)
+
+    print("PASS: exact Play and Pause commands, no optimistic state, and zero commands to the other player", flush=True)
+
+
+def verify_queue_controls(config, launch):
+    playlist = on_bus(Fixture, FIRST, True, "Paused", "Playlist")
+    on_bus(playlist.change, {
+        "CanGoPrevious": True, "CanGoNext": True,
+        "Metadata": Fixture.metadata("Playlist track A", duration=60_000_000),
+    })
+    previous_only = on_bus(Fixture, TELEGRAM, True, "Paused", "Telegram Desktop")
+    on_bus(previous_only.change, {"CanGoPrevious": True, "CanGoNext": False})
+    no_skips = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    players = (playlist, previous_only, no_skips)
+
+    def select(session, previous, next_track):
+        assert shell_call(config, "choose", session).stdout.strip() == "true"
+        wait_for(config, f"{session} reports independent skip capabilities", lambda state:
+            state["session"] == session and state["popupOpen"]
+            and state["Previous"]["enabled"] == previous and state["Next"]["enabled"] == next_track
+            and state["Previous"]["label"] == state["Previous"]["tooltip"] == "Previous"
+            and state["Next"]["label"] == state["Next"]["tooltip"] == "Next", method="transport")
+
+    with launch():
+        wait_for(config, "three queue-capability fixtures are discovered", lambda state:
+            set(state["players"]) == {FIRST, TELEGRAM, CHROMIUM_A})
+        select(FIRST, True, True)
+        transport_input(config, "Next")
+        assert_commands(players, (FIRST, "Next"))
+        now = json.loads(shell_call(config, "nowPlaying").stdout)
+        assert now["title"] == "Playlist track A", now
+        on_bus(playlist.change, {"Metadata": Fixture.metadata("Playlist track B", duration=75_000_000)})
+        wait_for(config, "source-reported Next updates the Now Playing title", lambda state:
+            state["id"] == FIRST and state["title"] == "Playlist track B", method="nowPlaying")
+        transport_input(config, "Previous")
+        assert_commands(players, (FIRST, "Next"), (FIRST, "Previous"))
+        on_bus(playlist.change, {"Metadata": Fixture.metadata("Playlist track A", duration=60_000_000)})
+        wait_for(config, "source-reported Previous restores the first title", lambda state:
+            state["id"] == FIRST and state["title"] == "Playlist track A", method="nowPlaying")
+
+        select(TELEGRAM, True, False)
+        transport_input(config, "Next")
+        assert_commands(players, (FIRST, "Next"), (FIRST, "Previous"))
+        transport_input(config, "Previous", "press")
+        wait_for(config, "the enabled Previous button receives the press", lambda state:
+            state["Previous"]["held"], method="transport")
+        transport_input(config, "Previous", "release")
+        assert_commands(players, (FIRST, "Next"), (FIRST, "Previous"), (TELEGRAM, "Previous"))
+
+        select(CHROMIUM_A, False, False)
+        transport_input(config, "Previous")
+        transport_input(config, "Next")
+        assert_commands(players, (FIRST, "Next"), (FIRST, "Previous"), (TELEGRAM, "Previous"))
+        assert json.loads(shell_call(config, "transport").stdout)["popupOpen"]
+
+        for player in players:
+            on_bus(player.close)
+
+    print("PASS: disabled skip clicks send nothing and enabled clicks reach only their source", flush=True)
+
+
+def verify_transport_cancellation(config, launch):
+    first = on_bus(Fixture, CHROMIUM_A, True, "Playing", "Chromium")
+    second = on_bus(Fixture, CHROMIUM_B, True, "Paused", "Chromium")
+    players = (first, second)
+    for player in players:
+        on_bus(player.change, {"CanGoNext": True})
+
+    def wait(description, matches):
+        return wait_for(config, description, matches, method="transport")
+
+    def press(action, *, keyboard=False):
+        transport_input(config, action, "press", keyboard=keyboard)
+        wait(f"the {action} {'key' if keyboard else 'pointer'} press is held",
+             lambda state: state[action]["held"])
+
+    def release_without_command(action, *, keyboard=False):
+        transport_input(config, action, "release", keyboard=keyboard)
+        assert_commands(players)
+
+    with launch():
+        wait_for(config, "both identically named Chromium sessions are discovered", lambda state:
+            set(state["players"]) == {CHROMIUM_A, CHROMIUM_B})
+        wait("Auto initially controls the playing Chromium session", lambda state:
+             state["session"] == CHROMIUM_A and state["Next"]["enabled"])
+        press("Next")
+        on_bus(second.change, {"PlaybackStatus": "Playing"})
+        wait("Auto hands off to the other Chromium while Next is held", lambda state:
+             state["session"] == CHROMIUM_B and state["Next"]["enabled"])
+        release_without_command("Next")
+
+        press("Next")
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        wait("manual pin changes the exact recipient while Next is held", lambda state:
+             state["session"] == CHROMIUM_A and state["Next"]["enabled"])
+        release_without_command("Next")
+
+        press("PlayPause", keyboard=True)
+        on_bus(first.change, {"PlaybackStatus": "Paused"})
+        wait("an external pause replaces the held Pause action with Play", lambda state:
+             state["session"] == CHROMIUM_A and state["PlayPause"]["enabled"]
+             and state["PlayPause"]["label"] == "Play")
+        release_without_command("PlayPause", keyboard=True)
+
+        press("Next")
+        on_bus(first.change, {"CanGoNext": False})
+        wait("the next capability becomes unavailable during the press", lambda state:
+             not state["Next"]["enabled"])
+        on_bus(first.change, {"CanGoNext": True})
+        wait("Next becomes available again before release", lambda state: state["Next"]["enabled"])
+        release_without_command("Next")
+
+        press("Next")
+        on_bus(first.close)
+        wait("the pressed target disappears and Auto selects the surviving player", lambda state:
+             state["session"] == CHROMIUM_B and state["Next"]["enabled"])
+        release_without_command("Next")
+
+        assert shell_call(config, "showPopup", "false").stdout.strip() == "false"
+        assert shell_call(config, "showPopup", "true").stdout.strip() == "true"
+        assert shell_call(config, "choose", CHROMIUM_B).stdout.strip() == "true"
+        assert shell_call(config, "choose", "").stdout.strip() == "true"
+        assert_commands(players)
+        on_bus(second.close)
+
+    print("PASS: canceled pointer and keyboard releases, reopening, pinning, and Auto send zero commands", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -507,7 +720,7 @@ def main():
         shutil.copytree(shell_path / "Ui", stage / "Ui")
         shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "Ui")
         for filename in ("qmldir", "BarWidget.qml", "PlayerPopup.qml",
-                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml"):
+                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml"):
             shutil.copy(ROOT / filename, stage)
         shutil.copytree(ROOT / "i18n", stage / "i18n")
         runtime = stage / "runtime"
@@ -534,6 +747,9 @@ def main():
         verify_manual_selection(config, launch)
         verify_now_playing_metadata(config, launch, stage)
         verify_now_playing_progress(config, launch)
+        verify_transport_toggle(config, launch)
+        verify_queue_controls(config, launch)
+        verify_transport_cancellation(config, launch)
 
     loop.quit()
     thread.join(timeout=3)

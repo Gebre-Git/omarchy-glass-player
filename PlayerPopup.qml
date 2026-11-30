@@ -23,7 +23,7 @@ Panel {
     bar: root.bar
     open: root.opened
     centerOnBar: false
-    focusTarget: keys
+    focusTarget: sessions.transportFocus ?? keys
     contentWidth: fittedContentWidth(Style.space(540))
     contentHeight: fittedContentHeight(sessions.implicitHeight, Style.space(440))
 
