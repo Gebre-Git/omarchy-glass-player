@@ -1,14 +1,18 @@
 """Exercise the production QML list with native Quickshell on a private bus."""
 
+import base64
+import errno
 import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import zlib
 from concurrent.futures import Future
 from contextlib import contextmanager
 
@@ -60,11 +64,18 @@ class Fixture(dbus.service.Object):
         return dbus.lowlevel.HANDLER_RESULT_NOT_YET_HANDLED
 
     @staticmethod
-    def metadata(title):
-        return dbus.Dictionary(
+    def metadata(title, *, artist="", art="", duration=None):
+        metadata = dbus.Dictionary(
             {"mpris:trackid": dbus.ObjectPath("/test/track"), "xesam:title": title},
             signature="sv",
         )
+        if artist:
+            metadata["xesam:artist"] = dbus.Array([artist], signature="s")
+        if art:
+            metadata["mpris:artUrl"] = art
+        if duration is not None:
+            metadata["mpris:length"] = dbus.Int64(duration)
+        return metadata
 
     @dbus.service.method(PROPERTIES, in_signature="s", out_signature="a{sv}")
     def GetAll(self, interface):
@@ -86,6 +97,15 @@ class Fixture(dbus.service.Object):
     def change(self, changed):
         self.player.update(changed)
         self.PropertiesChanged(PLAYER, changed, [])
+
+    @dbus.service.signal(PLAYER, signature="x")
+    def Seeked(self, position):
+        pass
+
+    def seek_externally(self, seconds):
+        position = dbus.Int64(seconds * 1_000_000)
+        self.player["Position"] = position
+        self.Seeked(position)
 
     def update(self):
         self.change({
@@ -120,11 +140,11 @@ def shell_call(config, method, *args):
     )
 
 
-def wait_for(config, description, matches):
+def wait_for(config, description, matches, *, method="snapshot"):
     deadline = time.monotonic() + 6
     output = ""
     while time.monotonic() < deadline:
-        call = shell_call(config, "snapshot")
+        call = shell_call(config, method)
         output = call.stdout.strip() or call.stderr.strip()
         try:
             state = json.loads(output)
@@ -133,7 +153,7 @@ def wait_for(config, description, matches):
             continue
         if matches(state):
             print(f"PASS: {description}", flush=True)
-            return
+            return state
         time.sleep(0.08)
     raise AssertionError(f"{description}: last snapshot was {output}")
 
@@ -296,6 +316,183 @@ def verify_manual_selection(config, launch):
     print("PASS: row and Auto selections send zero MPRIS commands", flush=True)
 
 
+def png(width, height, color):
+    def chunk(kind, data):
+        checksum = zlib.crc32(kind + data)
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", checksum)
+
+    pixels = (b"\0" + bytes(color) * width) * height
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b"")
+
+
+def verify_now_playing_metadata(config, launch, stage):
+    chromium = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    telegram = on_bus(Fixture, TELEGRAM, True, "Paused", "Telegram Desktop")
+    wide = stage / "wide.png"
+    wide.write_bytes(png(90, 36, (34, 56, 78)))
+    square = "data:image/png;base64," + base64.b64encode(png(24, 24, (12, 60, 80))).decode()
+    on_bus(chromium.change, {"Metadata": Fixture.metadata("Video mix", artist="Video channel", art=wide.as_uri())})
+    on_bus(telegram.change, {"Metadata": Fixture.metadata("Music file", artist="Track artist", art=square)})
+
+    def wait(description, matches):
+        return wait_for(config, description, matches, method="nowPlaying")
+
+    def matches_cover(state, player, title, artist, source, ratio):
+        return (state["id"] == player and state["title"] == title
+                and state["artist"] == artist and state["source"] == source
+                and state["art"]["ready"] and state["art"]["owner"] == player
+                and abs(state["art"]["ratio"] - ratio) < 0.02)
+
+    with launch():
+        wait_for(config, "both paused metadata fixtures are discovered", lambda state:
+            set(state["players"]) == {CHROMIUM_A, TELEGRAM})
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        wait("Chromium title, channel and wide artwork share the selected session", lambda state:
+             matches_cover(state, CHROMIUM_A, "Video mix", "Video channel", "Chromium", 2.5))
+        assert shell_call(config, "choose", TELEGRAM).stdout.strip() == "true"
+        wait("pinning another paused session replaces the source, title and square artwork", lambda state:
+             matches_cover(state, TELEGRAM, "Music file", "Track artist", "Telegram Desktop", 1))
+
+        on_bus(telegram.change, {"Metadata": Fixture.metadata("<b>New track</b>")})
+        wait("a new track clears its predecessor's artist and artwork", lambda state:
+             state["id"] == TELEGRAM and state["title"] == "<b>New track</b>"
+             and state["titleIsPlainText"] and state["artist"] == ""
+             and state["source"] == "Telegram Desktop" and state["art"]["status"] == 0)
+
+        missing = (stage / "missing.png").as_uri()
+        on_bus(telegram.change, {"Metadata": Fixture.metadata("", art=missing)})
+        wait("a titleless player and failed artwork display fallbacks", lambda state:
+             state["id"] == TELEGRAM and state["title"] == "Unknown track title"
+             and not state["art"]["ready"] and state["art"]["status"] == 3)
+
+        delayed = stage / "delayed.png"
+        os.mkfifo(delayed, mode=0o600)
+        on_bus(chromium.change, {"Metadata": Fixture.metadata("Loading cover", art=delayed.as_uri())})
+        on_bus(telegram.change, {"Metadata": Fixture.metadata("Updated music", art=square)})
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        wait("a pending cover displays the fallback", lambda state:
+             state["title"] == "Loading cover" and state["art"]["status"] == 2 and not state["art"]["ready"])
+        # No bytes are written before switching. The reader can only complete
+        # this request after the selected session has changed.
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                writer = os.open(delayed, os.O_WRONLY | os.O_NONBLOCK)
+                break
+            except OSError as error:
+                if error.errno != errno.ENXIO or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
+        with os.fdopen(writer, "wb") as cover:
+            assert shell_call(config, "choose", TELEGRAM).stdout.strip() == "true"
+            wait("switching during a load clears the old cover immediately", lambda state:
+                 state["id"] == TELEGRAM and state["title"] == "Updated music"
+                 and state["art"]["owner"] != CHROMIUM_A)
+            cover.write(wide.read_bytes())
+        wait("the late Chromium cover never replaces Telegram's artwork", lambda state:
+             matches_cover(state, TELEGRAM, "Updated music", "", "Telegram Desktop", 1))
+
+        on_bus(chromium.change, {"Metadata": Fixture.metadata("Video mix", art=wide.as_uri())})
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        on_bus(chromium.close)
+        wait("removing the pinned source clears its title and artwork", lambda state:
+             state["id"] == TELEGRAM and state["title"] == "Updated music"
+             and state["source"] == "Telegram Desktop" and state["art"]["owner"] == TELEGRAM)
+        on_bus(telegram.close)
+        wait("no player has its own empty state", lambda state:
+             state["id"] == "" and state["title"] == "No player available"
+             and state["source"] == "" and state["artist"] == "" and state["art"]["status"] == 0)
+
+
+def verify_now_playing_progress(config, launch):
+    chromium = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    telegram = on_bus(Fixture, TELEGRAM, True, "Paused", "Telegram Desktop")
+    on_bus(telegram.change, {"Metadata": Fixture.metadata("Zero duration", duration=0)})
+    on_bus(telegram.seek_externally, 22)
+    on_bus(chromium.change, {"Metadata": Fixture.metadata("Short track", duration=60_000_000)})
+
+    def wait(description, matches):
+        return wait_for(config, description, matches, method="nowPlaying")
+
+    with launch():
+        wait_for(config, "both timing fixtures are discovered", lambda state:
+            set(state["players"]) == {CHROMIUM_A, TELEGRAM})
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        wait("position zero has a determinate progress bar", lambda state:
+             state["id"] == CHROMIUM_A and state["elapsed"] == 0 and state["progress"] == 0
+             and state["time"] == "0:00 / 1:00 · 1:00 remaining")
+
+        assert shell_call(config, "choose", TELEGRAM).stdout.strip() == "true"
+        wait("zero duration shows elapsed time alone", lambda state:
+             state["id"] == TELEGRAM and state["time"] == "0:22" and state["progress"] is None)
+        on_bus(telegram.change, {"Metadata": Fixture.metadata("Missing duration")})
+        wait("missing duration also shows elapsed time alone", lambda state:
+             state["title"] == "Missing duration" and state["time"] == "0:22"
+             and state["progress"] is None)
+
+        on_bus(chromium.change, {
+            "Metadata": Fixture.metadata("Long mix", duration=7_205_000_000),
+            "Position": dbus.Int64(3_665_000_000),
+        })
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        wait("an hour-long mix uses h:mm:ss", lambda state:
+             state["id"] == CHROMIUM_A and state["title"] == "Long mix"
+             and state["time"] == "1:01:05 / 2:00:05 · 59:00 remaining"
+             and 0.50 < state["progress"] < 0.52)
+
+        on_bus(chromium.change, {"PlaybackStatus": "Playing"})
+        wait("visible elapsed time advances without a new D-Bus position signal", lambda state:
+             state["playing"] and state["elapsed"] is not None and state["elapsed"] >= 3666.0)
+        on_bus(chromium.change, {
+            "Position": dbus.Int64(3_667_000_000),
+            "PlaybackStatus": "Paused",
+        })
+        paused = wait("pause freezes at the player's position", lambda state:
+                      not state["playing"] and state["elapsed"] == 3667)
+        time.sleep(0.6)
+        after_pause = json.loads(shell_call(config, "nowPlaying").stdout)
+        assert after_pause["elapsed"] == paused["elapsed"], after_pause
+        on_bus(chromium.change, {"PlaybackStatus": "Playing"})
+        wait("resume starts advancing again", lambda state:
+             state["playing"] and state["elapsed"] is not None and state["elapsed"] > paused["elapsed"] + 0.5)
+
+        on_bus(chromium.seek_externally, 4000)
+        wait("external forward seek updates the visible position", lambda state:
+             state["elapsed"] is not None and 4000 <= state["elapsed"] < 4002)
+        on_bus(chromium.seek_externally, 90)
+        wait("external backward seek updates the visible position", lambda state:
+             state["elapsed"] is not None and 90 <= state["elapsed"] < 92)
+
+        assert shell_call(config, "showPopup", "false").stdout.strip() == "false"
+        wait("a hidden popup has no active elapsed display", lambda state:
+             state["elapsed"] is None and state["progress"] is None)
+        on_bus(chromium.seek_externally, 690)
+        time.sleep(1.2)
+        hidden = json.loads(shell_call(config, "nowPlaying").stdout)
+        assert hidden["elapsed"] is None, hidden
+        # Read in the same IPC call as open, before any timer tick can arrive.
+        reopened = json.loads(shell_call(config, "reopenNowPlaying").stdout)
+        assert 691 <= reopened["elapsed"] < 695, reopened
+        assert reopened["progress"] is not None, reopened
+        print("PASS: reopening immediately reads the current position", flush=True)
+
+        on_bus(chromium.change, {
+            "Metadata": Fixture.metadata("Next track", duration=60_000_000),
+            "Position": dbus.Int64(0),
+            "PlaybackStatus": "Paused",
+        })
+        wait("a track change resynchronizes its elapsed time and duration", lambda state:
+             state["title"] == "Next track" and state["elapsed"] == 0
+             and state["time"] == "0:00 / 1:00 · 1:00 remaining")
+        on_bus(chromium.close)
+        on_bus(telegram.close)
+
+    commands = on_bus(lambda: chromium.commands + telegram.commands)
+    assert not commands, f"Now Playing sent MPRIS commands: {commands}"
+    print("PASS: Now Playing sends zero playback, seek, or volume commands", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -310,7 +507,7 @@ def main():
         shutil.copytree(shell_path / "Ui", stage / "Ui")
         shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "Ui")
         for filename in ("qmldir", "BarWidget.qml", "PlayerPopup.qml",
-                         "PlayerSelection.qml", "PlayerSessions.qml"):
+                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml"):
             shutil.copy(ROOT / filename, stage)
         shutil.copytree(ROOT / "i18n", stage / "i18n")
         runtime = stage / "runtime"
@@ -335,6 +532,8 @@ def main():
         verify_discovery(config, launch)
         verify_automatic_selection(config, launch)
         verify_manual_selection(config, launch)
+        verify_now_playing_metadata(config, launch, stage)
+        verify_now_playing_progress(config, launch)
 
     loop.quit()
     thread.join(timeout=3)
