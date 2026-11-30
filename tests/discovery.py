@@ -639,6 +639,73 @@ def verify_queue_controls(config, launch):
     print("PASS: disabled skip clicks send nothing and enabled clicks reach only their source", flush=True)
 
 
+def verify_transport_cancellation(config, launch):
+    first = on_bus(Fixture, CHROMIUM_A, True, "Playing", "Chromium")
+    second = on_bus(Fixture, CHROMIUM_B, True, "Paused", "Chromium")
+    players = (first, second)
+    for player in players:
+        on_bus(player.change, {"CanGoNext": True})
+
+    def wait(description, matches):
+        return wait_for(config, description, matches, method="transport")
+
+    def press(action, *, keyboard=False):
+        transport_input(config, action, "press", keyboard=keyboard)
+        wait(f"the {action} {'key' if keyboard else 'pointer'} press is held",
+             lambda state: state[action]["held"])
+
+    def release_without_command(action, *, keyboard=False):
+        transport_input(config, action, "release", keyboard=keyboard)
+        assert_commands(players)
+
+    with launch():
+        wait_for(config, "both identically named Chromium sessions are discovered", lambda state:
+            set(state["players"]) == {CHROMIUM_A, CHROMIUM_B})
+        wait("Auto initially controls the playing Chromium session", lambda state:
+             state["session"] == CHROMIUM_A and state["Next"]["enabled"])
+        press("Next")
+        on_bus(second.change, {"PlaybackStatus": "Playing"})
+        wait("Auto hands off to the other Chromium while Next is held", lambda state:
+             state["session"] == CHROMIUM_B and state["Next"]["enabled"])
+        release_without_command("Next")
+
+        press("Next")
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        wait("manual pin changes the exact recipient while Next is held", lambda state:
+             state["session"] == CHROMIUM_A and state["Next"]["enabled"])
+        release_without_command("Next")
+
+        press("PlayPause", keyboard=True)
+        on_bus(first.change, {"PlaybackStatus": "Paused"})
+        wait("an external pause replaces the held Pause action with Play", lambda state:
+             state["session"] == CHROMIUM_A and state["PlayPause"]["enabled"]
+             and state["PlayPause"]["label"] == "Play")
+        release_without_command("PlayPause", keyboard=True)
+
+        press("Next")
+        on_bus(first.change, {"CanGoNext": False})
+        wait("the next capability becomes unavailable during the press", lambda state:
+             not state["Next"]["enabled"])
+        on_bus(first.change, {"CanGoNext": True})
+        wait("Next becomes available again before release", lambda state: state["Next"]["enabled"])
+        release_without_command("Next")
+
+        press("Next")
+        on_bus(first.close)
+        wait("the pressed target disappears and Auto selects the surviving player", lambda state:
+             state["session"] == CHROMIUM_B and state["Next"]["enabled"])
+        release_without_command("Next")
+
+        assert shell_call(config, "showPopup", "false").stdout.strip() == "false"
+        assert shell_call(config, "showPopup", "true").stdout.strip() == "true"
+        assert shell_call(config, "choose", CHROMIUM_B).stdout.strip() == "true"
+        assert shell_call(config, "choose", "").stdout.strip() == "true"
+        assert_commands(players)
+        on_bus(second.close)
+
+    print("PASS: canceled pointer and keyboard releases, reopening, pinning, and Auto send zero commands", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -682,6 +749,7 @@ def main():
         verify_now_playing_progress(config, launch)
         verify_transport_toggle(config, launch)
         verify_queue_controls(config, launch)
+        verify_transport_cancellation(config, launch)
 
     loop.quit()
     thread.join(timeout=3)
