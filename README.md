@@ -4,9 +4,9 @@ Omarchy Glass Player adds a music-note button and a theme-native popup to the
 Omarchy Quattro bar. Click the note to open it, then click it again, press
 Escape, or click outside to dismiss it.
 
-Phase 1, Step 4 adds a read-only Now Playing view for the selected MPRIS session.
-The popup keeps the track info visible while the source chooser scrolls. Playback
-controls, interactive sliders, and audio-stream volume are planned for later steps.
+Phase 1, Step 5 adds playback controls to Now Playing for the selected MPRIS
+session. The popup keeps the track info visible while the source chooser scrolls.
+Interactive seeking and audio-stream volume are planned for later steps.
 
 ## Now Playing
 
@@ -22,6 +22,35 @@ With zero or missing duration, the popup displays the elapsed time alone when
 available. The counter updates while the open popup follows a playing track.
 A pause freezes it, and a seek or reopening reads the current Quickshell
 position. [Quickshell MPRIS properties](https://quickshell.org/docs/v0.3.0/types/Quickshell.Services.Mpris/MprisPlayer/)
+
+## Playback controls
+
+The buttons below the timeline are **Previous**, **Play/Pause**, and **Next**.
+The center button shows Pause while the source reports Playing and Play while
+it reports Paused or Stopped. Use the arrow keys to move between the transport
+buttons and Space or Enter to activate one.
+
+The controls target the session shown in Now Playing. Auto follows the latest
+observed playback start, and pinning keeps the exact chosen session as the
+target. Opening the popup, pinning a source, and selecting Auto only change the
+view. A pending press is canceled if its source or action changes before release.
+
+Previous and Next are enabled independently from the player's MPRIS
+capabilities. A playlist boundary or the player's own queue support can make
+either button unavailable. The player determines how skipping behaves. Play
+and Pause depend on the corresponding playback capability. The timing display
+and progress bar are read-only.
+
+With `mpv` and `mpv-mpris` installed, start two local tracks in one mpv instance.
+
+```bash
+mpv --no-video --script=/usr/lib/mpv-mpris/mpris.so -- track-a.flac track-b.flac
+```
+
+Open the music-note popup and select mpv if needed. Activate Next to advance to
+track B, then Previous to return to track A. Use the center button to pause and
+resume. Leave another player open and check that its playback state stays the
+same.
 
 ## Player selection
 
@@ -58,7 +87,8 @@ omarchy plugin validate .
   ln -s "${OMARCHY_PATH:-/usr/share/omarchy}/shell" "$lint_imports/qs"
   /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" \
     "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
-    "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" "$PWD/NowPlaying.qml"
+    "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" \
+    "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml"
 )
 ```
 
@@ -76,7 +106,7 @@ plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
   install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
-    PlayerSelection.qml PlayerSessions.qml NowPlaying.qml "$plugin_dir/" &&
+    PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml "$plugin_dir/" &&
   install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
   omarchy plugin validate "$plugin_dir" &&
   omarchy-shell shell rescanPlugins
@@ -127,7 +157,9 @@ automatic handoff while the popup is closed, pinning, and recovery when
 sessions exit. Now Playing fixtures exercise paused source switches, an
 in-flight artwork request, missing artwork and duration, zero position,
 hour-long tracks, pause/resume, external seeks, and an immediate position read
-on reopen. The fixtures record zero playback, seek, or volume commands.
+on reopen. The read-only scenarios record zero playback, seek, or volume
+commands. Transport scenarios use Qt mouse and keyboard events on the popup's
+actual buttons and check the exact method, recipient, and call count.
 
 On the desktop, start a YouTube playlist in Chromium, a music file in Telegram
 Desktop, or a local track in mpv with the `mpv-mpris` plugin. Leave the popup
@@ -157,8 +189,7 @@ changed together. This used the real Omarchy popup.
 current session state. “Unsupported” means the action or property is unavailable
 for that session. “Unknown” means the API did not establish a value, such as
 when the track metadata has no duration. Position shows the latest sample
-provided by Quickshell. Player volume is the MPRIS value. The popup issues no
-playback or volume commands.
+provided by Quickshell. Player volume is the MPRIS value.
 
 ## Remove
 
