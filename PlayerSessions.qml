@@ -13,6 +13,7 @@ Flickable {
   required property string title
   required property color foreground
   required property var selection
+  readonly property MprisPlayer selectedPlayer: selection.selectedPlayer
 
   objectName: "playerSessions"
   implicitHeight: rows.implicitHeight
@@ -72,10 +73,17 @@ Flickable {
       font.bold: true
     }
 
+    NowPlaying {
+      width: rows.width
+      player: root.selectedPlayer
+      sourceName: player ? root.playerName(player) : ""
+      foreground: root.foreground
+    }
+
     DiagnosticText {
       objectName: "selectionSummary"
       text: {
-        const player = root.selection.selectedPlayer
+        const player = root.selectedPlayer
         if (!player) return strings.t("selection.autoEmpty")
         const key = root.selection.automatic ? "selection.autoFollowing" : "selection.pinned"
         return strings.t(key).arg(root.playerName(player))
