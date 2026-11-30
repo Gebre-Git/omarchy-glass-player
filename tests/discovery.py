@@ -98,6 +98,15 @@ class Fixture(dbus.service.Object):
         self.player.update(changed)
         self.PropertiesChanged(PLAYER, changed, [])
 
+    @dbus.service.signal(PLAYER, signature="x")
+    def Seeked(self, position):
+        pass
+
+    def seek_externally(self, seconds):
+        position = dbus.Int64(seconds * 1_000_000)
+        self.player["Position"] = position
+        self.Seeked(position)
+
     def update(self):
         self.change({
             "PlaybackStatus": "Playing",
@@ -396,6 +405,94 @@ def verify_now_playing_metadata(config, launch, stage):
              and state["source"] == "" and state["artist"] == "" and state["art"]["status"] == 0)
 
 
+def verify_now_playing_progress(config, launch):
+    chromium = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    telegram = on_bus(Fixture, TELEGRAM, True, "Paused", "Telegram Desktop")
+    on_bus(telegram.change, {"Metadata": Fixture.metadata("Zero duration", duration=0)})
+    on_bus(telegram.seek_externally, 22)
+    on_bus(chromium.change, {"Metadata": Fixture.metadata("Short track", duration=60_000_000)})
+
+    def wait(description, matches):
+        return wait_for(config, description, matches, method="nowPlaying")
+
+    with launch():
+        wait_for(config, "both timing fixtures are discovered", lambda state:
+            set(state["players"]) == {CHROMIUM_A, TELEGRAM})
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        wait("position zero has a determinate progress bar", lambda state:
+             state["id"] == CHROMIUM_A and state["elapsed"] == 0 and state["progress"] == 0
+             and state["time"] == "0:00 / 1:00 · 1:00 remaining")
+
+        assert shell_call(config, "choose", TELEGRAM).stdout.strip() == "true"
+        wait("zero duration shows elapsed time alone", lambda state:
+             state["id"] == TELEGRAM and state["time"] == "0:22" and state["progress"] is None)
+        on_bus(telegram.change, {"Metadata": Fixture.metadata("Missing duration")})
+        wait("missing duration also shows elapsed time alone", lambda state:
+             state["title"] == "Missing duration" and state["time"] == "0:22"
+             and state["progress"] is None)
+
+        on_bus(chromium.change, {
+            "Metadata": Fixture.metadata("Long mix", duration=7_205_000_000),
+            "Position": dbus.Int64(3_665_000_000),
+        })
+        assert shell_call(config, "choose", CHROMIUM_A).stdout.strip() == "true"
+        wait("an hour-long mix uses h:mm:ss", lambda state:
+             state["id"] == CHROMIUM_A and state["title"] == "Long mix"
+             and state["time"] == "1:01:05 / 2:00:05 · 59:00 remaining"
+             and 0.50 < state["progress"] < 0.52)
+
+        on_bus(chromium.change, {"PlaybackStatus": "Playing"})
+        wait("visible elapsed time advances without a new D-Bus position signal", lambda state:
+             state["playing"] and state["elapsed"] is not None and state["elapsed"] >= 3666.0)
+        on_bus(chromium.change, {
+            "Position": dbus.Int64(3_667_000_000),
+            "PlaybackStatus": "Paused",
+        })
+        paused = wait("pause freezes at the player's position", lambda state:
+                      not state["playing"] and state["elapsed"] == 3667)
+        time.sleep(0.6)
+        after_pause = json.loads(shell_call(config, "nowPlaying").stdout)
+        assert after_pause["elapsed"] == paused["elapsed"], after_pause
+        on_bus(chromium.change, {"PlaybackStatus": "Playing"})
+        wait("resume starts advancing again", lambda state:
+             state["playing"] and state["elapsed"] is not None and state["elapsed"] > paused["elapsed"] + 0.5)
+
+        on_bus(chromium.seek_externally, 4000)
+        wait("external forward seek updates the visible position", lambda state:
+             state["elapsed"] is not None and 4000 <= state["elapsed"] < 4002)
+        on_bus(chromium.seek_externally, 90)
+        wait("external backward seek updates the visible position", lambda state:
+             state["elapsed"] is not None and 90 <= state["elapsed"] < 92)
+
+        assert shell_call(config, "showPopup", "false").stdout.strip() == "false"
+        wait("a hidden popup has no active elapsed display", lambda state:
+             state["elapsed"] is None and state["progress"] is None)
+        on_bus(chromium.seek_externally, 690)
+        time.sleep(1.2)
+        hidden = json.loads(shell_call(config, "nowPlaying").stdout)
+        assert hidden["elapsed"] is None, hidden
+        # Read in the same IPC call as open, before any timer tick can arrive.
+        reopened = json.loads(shell_call(config, "reopenNowPlaying").stdout)
+        assert 691 <= reopened["elapsed"] < 695, reopened
+        assert reopened["progress"] is not None, reopened
+        print("PASS: reopening immediately reads the current position", flush=True)
+
+        on_bus(chromium.change, {
+            "Metadata": Fixture.metadata("Next track", duration=60_000_000),
+            "Position": dbus.Int64(0),
+            "PlaybackStatus": "Paused",
+        })
+        wait("a track change resynchronizes its elapsed time and duration", lambda state:
+             state["title"] == "Next track" and state["elapsed"] == 0
+             and state["time"] == "0:00 / 1:00 · 1:00 remaining")
+        on_bus(chromium.close)
+        on_bus(telegram.close)
+
+    commands = on_bus(lambda: chromium.commands + telegram.commands)
+    assert not commands, f"Now Playing sent MPRIS commands: {commands}"
+    print("PASS: Now Playing sends zero playback, seek, or volume commands", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -436,6 +533,7 @@ def main():
         verify_automatic_selection(config, launch)
         verify_manual_selection(config, launch)
         verify_now_playing_metadata(config, launch, stage)
+        verify_now_playing_progress(config, launch)
 
     loop.quit()
     thread.join(timeout=3)

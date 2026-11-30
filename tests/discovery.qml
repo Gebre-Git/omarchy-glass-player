@@ -23,6 +23,7 @@ ShellRoot {
   }
 
   IpcHandler {
+    id: fixture
     target: "discoveryTest"
 
     function showPopup(open: bool): bool {
@@ -42,16 +43,26 @@ ShellRoot {
       return widget.selection.automatic
     }
 
+    function reopenNowPlaying(): string {
+      widget.open()
+      return fixture.nowPlaying()
+    }
+
     function nowPlaying(): string {
       const view = root.findItem(widget, "nowPlaying")
       const title = root.findItem(view, "nowPlayingTitle")
       const banner = root.findItem(view, "nowPlayingArtwork")
       const image = banner.currentImage
+      const progress = root.findItem(view, "nowPlayingProgress")
       return JSON.stringify({
         id: view.player?.dbusName ?? "",
         source: root.findItem(view, "nowPlayingSource").text,
         title: title.text, titleIsPlainText: title.textFormat === Text.PlainText,
         artist: root.findItem(view, "nowPlayingArtist").text,
+        playing: view.player?.isPlaying ?? false,
+        elapsed: view.elapsed,
+        time: root.findItem(view, "nowPlayingTime").text,
+        progress: progress.visible ? progress.position : null,
         art: {
           status: image?.status ?? Image.Null,
           ready: banner.ready,
