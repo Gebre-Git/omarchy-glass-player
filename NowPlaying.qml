@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
@@ -16,6 +17,13 @@ Column {
   readonly property string artworkUrl: active && player ? localArtwork(player.trackArtUrl) : ""
   readonly property string artistName: player ? player.trackArtist.trim() || player.trackAlbumArtist.trim() : ""
 
+  readonly property real duration: player?.lengthSupported && Number.isFinite(player.length) && player.length > 0
+    ? player.length : NaN
+  readonly property real elapsed: active && player?.positionSupported
+    && Number.isFinite(player.position) && player.position >= 0 ? player.position : NaN
+  readonly property bool hasDuration: Number.isFinite(duration)
+  readonly property bool hasElapsed: Number.isFinite(elapsed)
+
   objectName: "nowPlaying"
   spacing: Style.space(4)
 
@@ -23,6 +31,15 @@ Column {
     if (url.length <= 4096 && url.startsWith("file:///")) return url
     if (url.length <= 4 * 1024 * 1024 && /^data:image\/(?:jpeg|png|webp|gif|avif);base64,/i.test(url)) return url
     return ""
+  }
+
+  function formatTime(seconds: real): string {
+    const total = Math.floor(seconds)
+    const hours = Math.floor(total / 3600)
+    const minutes = Math.floor(total / 60) % 60
+    const remainder = String(total % 60).padStart(2, "0")
+    return hours > 0 ? hours + ":" + String(minutes).padStart(2, "0") + ":" + remainder
+                     : minutes + ":" + remainder
   }
 
   Commons.Translations {
@@ -108,5 +125,26 @@ Column {
     objectName: "nowPlayingSource"
     visible: !!root.player
     text: root.sourceName
+  }
+
+  TrackText {
+    objectName: "nowPlayingTime"
+    visible: root.hasElapsed || root.hasDuration
+    text: {
+      if (!root.hasElapsed) return root.hasDuration
+        ? strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration)) : ""
+      if (!root.hasDuration) return root.formatTime(root.elapsed)
+      const remaining = Math.max(0, Math.floor(root.duration) - Math.floor(root.elapsed))
+      return strings.t("nowPlaying.timeline")
+        .arg(root.formatTime(root.elapsed)).arg(root.formatTime(root.duration)).arg(root.formatTime(remaining))
+    }
+  }
+
+  ProgressBar {
+    objectName: "nowPlayingProgress"
+    width: root.width
+    visible: root.hasElapsed && root.hasDuration
+    to: root.hasDuration ? root.duration : 1
+    value: visible ? Math.min(root.elapsed, to) : 0
   }
 }

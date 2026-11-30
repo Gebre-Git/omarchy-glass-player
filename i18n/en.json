@@ -21,5 +21,7 @@
   "selection.marked": "%1 · Selected",
   "nowPlaying.noPlayer": "No player available",
   "nowPlaying.unknownTitle": "Unknown track title",
-  "nowPlaying.noArtwork": "No artwork"
+  "nowPlaying.noArtwork": "No artwork",
+  "nowPlaying.durationOnly": "Duration %1",
+  "nowPlaying.timeline": "%1 / %2 · %3 remaining"
 }
