@@ -42,6 +42,25 @@ ShellRoot {
       return widget.selection.automatic
     }
 
+    function nowPlaying(): string {
+      const view = root.findItem(widget, "nowPlaying")
+      const title = root.findItem(view, "nowPlayingTitle")
+      const banner = root.findItem(view, "nowPlayingArtwork")
+      const image = banner.currentImage
+      return JSON.stringify({
+        id: view.player?.dbusName ?? "",
+        source: root.findItem(view, "nowPlayingSource").text,
+        title: title.text, titleIsPlainText: title.textFormat === Text.PlainText,
+        artist: root.findItem(view, "nowPlayingArtist").text,
+        art: {
+          status: image?.status ?? Image.Null,
+          ready: banner.ready,
+          owner: image?.modelData.player.dbusName ?? "",
+          ratio: image && image.paintedHeight > 0 ? image.paintedWidth / image.paintedHeight : null
+        }
+      })
+    }
+
     function snapshot(): string {
       const sessions = root.findItem(widget, "playerSessions")
       const rows = sessions.contentItem.children[0].children
