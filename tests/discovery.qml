@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls
+import QtTest
 import Quickshell
 import Quickshell.Io
 import "." as Plugin
@@ -8,9 +10,18 @@ ShellRoot {
 
   property Item firstRow
 
-  Plugin.BarWidget {
-    id: widget
-    Component.onCompleted: open()
+  Window {
+    width: 640
+    height: 560
+    visible: true
+
+    Plugin.BarWidget {
+      id: widget
+      anchors.fill: parent
+      Component.onCompleted: open()
+
+      TestEvent { id: events }
+    }
   }
 
   function findItem(item, name) {
@@ -41,6 +52,37 @@ ShellRoot {
       }
       root.findItem(widget, "autoMode").clicked()
       return widget.selection.automatic
+    }
+
+    function transport(): string {
+      const result = { session: widget.selection.selectedId, popupOpen: widget.opened }
+      for (const action of ["Previous", "PlayPause", "Next"]) {
+        const button = root.findItem(widget, "transport" + action)
+        result[action] = {
+          enabled: button.enabled,
+          label: button.Accessible.name,
+          tooltip: button.ToolTip.text,
+          glyph: button.glyph,
+          held: button.pressed || button.heldKey !== 0,
+        }
+      }
+      return JSON.stringify(result)
+    }
+
+    function transportInput(action: string, phase: string, keyboard: bool): bool {
+      const button = root.findItem(widget, "transport" + action)
+      if (!button) return false
+      if (keyboard) {
+        if (phase !== "release") button.forceActiveFocus()
+        if (phase === "press") return events.keyPress(Qt.Key_Space, Qt.NoModifier, 0)
+        if (phase === "release") return events.keyRelease(Qt.Key_Space, Qt.NoModifier, 0)
+        return events.keyClick(Qt.Key_Space, Qt.NoModifier, 0)
+      }
+      const x = button.width / 2
+      const y = button.height / 2
+      if (phase === "press") return events.mousePress(button, x, y, Qt.LeftButton, Qt.NoModifier, 0)
+      if (phase === "release") return events.mouseRelease(button, x, y, Qt.LeftButton, Qt.NoModifier, 0)
+      return events.mouseClick(button, x, y, Qt.LeftButton, Qt.NoModifier, 0)
     }
 
     function reopenNowPlaying(): string {

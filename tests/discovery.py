@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import zlib
+from collections import Counter
 from concurrent.futures import Future
 from contextlib import contextmanager
 
@@ -35,6 +36,7 @@ class Fixture(dbus.service.Object):
         # Each player needs its own connection because they share an object path.
         self.bus = dbus.SessionBus(private=True)
         self.bus.set_exit_on_disconnect(False)
+        self.name = name
         self.commands = []
         self.bus.add_message_filter(self.record_command)
         bus_name = dbus.service.BusName(name, bus=self.bus, do_not_queue=True)
@@ -60,7 +62,7 @@ class Fixture(dbus.service.Object):
             interface = message.get_interface()
             member = message.get_member()
             if interface in (BASE, PLAYER) or (interface == PROPERTIES and member == "Set"):
-                self.commands.append(member)
+                self.commands.append((self.name, member))
         return dbus.lowlevel.HANDLER_RESULT_NOT_YET_HANDLED
 
     @staticmethod
@@ -97,6 +99,24 @@ class Fixture(dbus.service.Object):
     def change(self, changed):
         self.player.update(changed)
         self.PropertiesChanged(PLAYER, changed, [])
+
+    # Leave state and metadata unchanged until a test explicitly reports a
+    # player update. This makes optimistic UI state detectable.
+    @dbus.service.method(PLAYER, in_signature="", out_signature="")
+    def Play(self):
+        pass
+
+    @dbus.service.method(PLAYER, in_signature="", out_signature="")
+    def Pause(self):
+        pass
+
+    @dbus.service.method(PLAYER, in_signature="", out_signature="")
+    def Previous(self):
+        pass
+
+    @dbus.service.method(PLAYER, in_signature="", out_signature="")
+    def Next(self):
+        pass
 
     @dbus.service.signal(PLAYER, signature="x")
     def Seeked(self, position):
@@ -138,6 +158,22 @@ def shell_call(config, method, *args):
         ["qs", "ipc", "-p", str(config), "call", "discoveryTest", method, *args],
         capture_output=True, text=True, timeout=3,
     )
+
+
+def assert_commands(players, *commands):
+    expected = Counter(commands)
+
+    def read():
+        return Counter(command for player in players for command in player.commands)
+
+    deadline = time.monotonic() + 3
+    observed = on_bus(read)
+    while observed != expected and not (observed - expected) and time.monotonic() < deadline:
+        time.sleep(0.04)
+        observed = on_bus(read)
+    # Keep listening after the expected call to catch any duplicate dispatch.
+    time.sleep(0.1)
+    assert on_bus(read) == expected, f"expected {expected}, observed {on_bus(read)}"
 
 
 def wait_for(config, description, matches, *, method="snapshot"):
