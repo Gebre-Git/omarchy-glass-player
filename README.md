@@ -4,9 +4,24 @@ Omarchy Glass Player adds a music-note button and a theme-native popup to the
 Omarchy Quattro bar. Click the note to open it, then click it again, press
 Escape, or click outside to dismiss it.
 
-Phase 1, Step 3 adds Auto and pinned player selection to the diagnostic MPRIS
-rows. The D-Bus name identifies sessions that share a display name. Playback
-controls, sliders, and audio-stream volume fallback are planned for later steps.
+Phase 1, Step 4 adds a read-only Now Playing view for the selected MPRIS session.
+The popup keeps the track info visible while the source chooser scrolls. Playback
+controls, interactive sliders, and audio-stream volume are planned for later steps.
+
+## Now Playing
+
+The view reads the selected session's title, artist or channel, source, and
+artwork. Long titles wrap to two lines. Square covers and wide thumbnails keep
+their original proportions. Artwork uses local file URLs or supported inline
+images, with a fallback while loading or when unavailable. The plugin makes no
+network requests for artwork.
+
+Elapsed time and duration are displayed as `m:ss` or `h:mm:ss`. A known positive
+duration and a usable position enable the progress bar and remaining time.
+With zero or missing duration, the popup displays the elapsed time alone when
+available. The counter updates while the open popup follows a playing track.
+A pause freezes it, and a seek or reopening reads the current Quickshell
+position. [Quickshell MPRIS properties](https://quickshell.org/docs/v0.3.0/types/Quickshell.Services.Mpris/MprisPlayer/)
 
 ## Player selection
 
@@ -43,7 +58,7 @@ omarchy plugin validate .
   ln -s "${OMARCHY_PATH:-/usr/share/omarchy}/shell" "$lint_imports/qs"
   /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" \
     "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
-    "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml"
+    "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" "$PWD/NowPlaying.qml"
 )
 ```
 
@@ -61,7 +76,7 @@ plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
   install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
-    PlayerSelection.qml PlayerSessions.qml "$plugin_dir/" &&
+    PlayerSelection.qml PlayerSessions.qml NowPlaying.qml "$plugin_dir/" &&
   install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
   omarchy plugin validate "$plugin_dir" &&
   omarchy-shell shell rescanPlugins
@@ -96,7 +111,7 @@ messages about the plugin or its QML files.
 qs log -p "${OMARCHY_PATH:-/usr/share/omarchy}/shell" -t 100
 ```
 
-## Verify discovery and selection
+## Verify discovery, selection, and Now Playing
 
 Run the fixture check from the repository root with Quickshell, `dbus-run-session`,
 `python-dbus`, and `python-gobject` installed.
@@ -109,7 +124,10 @@ The test launches the production widget, popup logic, and diagnostic list
 offscreen on a private D-Bus session, with a stand-in for the popup window.
 The fixtures cover discovery and removal, duplicate names, startup ties,
 automatic handoff while the popup is closed, pinning, and recovery when
-sessions exit. They also check that selection sends zero MPRIS commands.
+sessions exit. Now Playing fixtures exercise paused source switches, an
+in-flight artwork request, missing artwork and duration, zero position,
+hour-long tracks, pause/resume, external seeks, and an immediate position read
+on reopen. The fixtures record zero playback, seek, or volume commands.
 
 On the desktop, start a YouTube playlist in Chromium, a music file in Telegram
 Desktop, or a local track in mpv with the `mpv-mpris` plugin. Leave the popup
@@ -122,6 +140,18 @@ then followed Telegram when Telegram started while the popup was closed.
 To repeat that check, play Chromium, close the popup, start music in Telegram,
 and reopen it. Click the Chromium row, pause and resume the music in Telegram,
 and confirm Chromium remains pinned. Click **Auto** to follow Telegram again.
+
+### Step 4 live desktop observations
+
+| App | Metadata and timing supplied | Popup display |
+| --- | --- | --- |
+| Chromium | Lofi Girl's three-hour study video, 10803.801 s duration, local thumbnail | Wide artwork, title and channel, progressing clock with total `3:00:03` |
+| Telegram Desktop | “Port Antonio” by J. Cole, inline JPEG, paused at 39.883 s with duration 0 | Cover, title and artist, elapsed-only `0:39` |
+| mpv with `mpv-mpris` | Local FLAC tagged “Glass Player Local Test” by “Fixture Artist”, paused at 0 s with duration 75 s, no artwork | Fallback banner and `0:00 / 1:15` with `1:15` remaining |
+
+The paused-source switch was verified by pinning the Chromium video, then
+clicking the paused Telegram row. The title, cover, source, and timestamp
+changed together. This used the real Omarchy popup.
 
 “Reported” means that Quickshell received a positive capability flag for the
 current session state. “Unsupported” means the action or property is unavailable
