@@ -128,7 +128,7 @@ Column {
 
         anchors.fill: parent
         source: modelData.url
-        visible: status === Image.Ready && modelData.player === root.player
+        visible: status === Image.Ready && !!root.player && modelData.player === root.player
                  && modelData.track === root.player.uniqueId && modelData.url === root.artworkUrl
         asynchronous: true
         retainWhileLoading: false
