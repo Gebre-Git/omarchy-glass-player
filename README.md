@@ -185,6 +185,21 @@ The paused-source switch was verified by pinning the Chromium video, then
 clicking the paused Telegram row. The title, cover, source, and timestamp
 changed together. This used the real Omarchy popup.
 
+### Step 5 live desktop observations
+
+Verified on Omarchy 4.5.0-3 with Quickshell 0.3.2. The table records the
+capabilities for the sessions and queue positions used in this run.
+
+| App | Enabled controls | Actions verified in the popup |
+| --- | --- | --- |
+| Chromium playing a video playlist | Previous, Play/Pause, Next | Pause stopped playback and Play resumed it. |
+| Telegram Desktop playing a music file | Previous and Play/Pause. Next was disabled. | Play resumed the file and Pause paused it. Chromium stayed playing. |
+| mpv with `mpv-mpris` and two local tracks | Play/Pause throughout. Next on track A, Previous on track B. | Next advanced from A to B, Previous returned to A, and Pause and Play worked. Telegram remained paused at the same position. |
+
+Manifest validation and QML lint passed. The separate isolated D-Bus suite
+passed 81 checks, including exact command counts, disabled controls, and
+cancellation on both pointer and keyboard release.
+
 “Reported” means that Quickshell received a positive capability flag for the
 current session state. “Unsupported” means the action or property is unavailable
 for that session. “Unknown” means the API did not establish a value, such as
