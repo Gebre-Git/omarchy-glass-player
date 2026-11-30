@@ -529,6 +529,59 @@ def verify_now_playing_progress(config, launch):
     print("PASS: Now Playing sends zero playback, seek, or volume commands", flush=True)
 
 
+def transport_input(config, action, phase="click", *, keyboard=False):
+    result = shell_call(config, "transportInput", action, phase, str(keyboard).lower())
+    assert result.stdout.strip() == "true", result.stdout or result.stderr
+
+
+def verify_transport_toggle(config, launch):
+    telegram = on_bus(Fixture, TELEGRAM, True, "Playing", "Telegram Desktop")
+    on_bus(telegram.change, {"Metadata": Fixture.metadata("Zero duration song", duration=0)})
+    other = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    players = (telegram, other)
+
+    with launch():
+        wait_for(config, "playing Telegram starts with an enabled Pause button at zero duration", lambda state:
+            state["session"] == TELEGRAM and state["popupOpen"]
+            and state["PlayPause"]["enabled"] and state["PlayPause"]["label"] == "Pause"
+            and state["PlayPause"]["tooltip"] == "Pause", method="transport")
+        playing = json.loads(shell_call(config, "transport").stdout)
+        transport_input(config, "PlayPause")
+        assert_commands(players, (TELEGRAM, "Pause"))
+        after_click = json.loads(shell_call(config, "transport").stdout)
+        assert after_click == playing, after_click
+
+        on_bus(telegram.change, {"PlaybackStatus": "Paused"})
+        wait_for(config, "source-reported pause updates the icon and accessible label", lambda state:
+            state["popupOpen"] and state["PlayPause"]["enabled"]
+            and state["PlayPause"]["label"] == "Play" and state["PlayPause"]["tooltip"] == "Play"
+            and state["PlayPause"]["glyph"] != playing["PlayPause"]["glyph"], method="transport")
+        transport_input(config, "PlayPause", keyboard=True)
+        assert_commands(players, (TELEGRAM, "Pause"), (TELEGRAM, "Play"))
+
+        on_bus(telegram.change, {"PlaybackStatus": "Playing", "CanPause": False})
+        wait_for(config, "CanPause disables Pause while playing", lambda state:
+            state["PlayPause"]["label"] == "Pause" and not state["PlayPause"]["enabled"], method="transport")
+        transport_input(config, "PlayPause")
+        transport_input(config, "PlayPause", keyboard=True)
+
+        on_bus(telegram.change, {"PlaybackStatus": "Paused", "CanPlay": False})
+        wait_for(config, "CanPlay disables Play while paused", lambda state:
+            state["PlayPause"]["label"] == "Play" and not state["PlayPause"]["enabled"], method="transport")
+        transport_input(config, "PlayPause")
+        assert_commands(players, (TELEGRAM, "Pause"), (TELEGRAM, "Play"))
+
+        on_bus(telegram.change, {"PlaybackStatus": "Stopped", "CanPlay": True})
+        wait_for(config, "stopped playback offers Play", lambda state:
+            state["popupOpen"] and state["PlayPause"]["label"] == "Play"
+            and state["PlayPause"]["enabled"], method="transport")
+        # Transport commands above were sent only to the displayed session.
+        for player in players:
+            on_bus(player.close)
+
+    print("PASS: exact Play and Pause commands, no optimistic state, and zero commands to the other player", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -570,6 +623,7 @@ def main():
         verify_manual_selection(config, launch)
         verify_now_playing_metadata(config, launch, stage)
         verify_now_playing_progress(config, launch)
+        verify_transport_toggle(config, launch)
 
     loop.quit()
     thread.join(timeout=3)
