@@ -181,10 +181,29 @@ Column {
   }
 
   ProgressBar {
+    id: progress
+
     objectName: "nowPlayingProgress"
     width: root.width
+    padding: 0
     visible: root.hasElapsed && root.hasDuration
     to: root.hasDuration ? root.duration : 1
     value: visible ? Math.min(root.elapsed, to) : 0
+
+    background: Rectangle {
+      implicitHeight: Style.space(5)
+      radius: height / 2
+      color: Style.selectedFillFor(root.foreground, Commons.Color.accent)
+    }
+
+    contentItem: Item {
+      Rectangle {
+        x: progress.mirrored ? parent.width - width : 0
+        width: parent.width * progress.position
+        height: parent.height
+        radius: height / 2
+        color: Commons.Color.accent
+      }
+    }
   }
 }

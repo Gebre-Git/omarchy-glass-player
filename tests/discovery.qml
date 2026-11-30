@@ -73,18 +73,17 @@ ShellRoot {
     }
 
     function snapshot(): string {
-      const sessions = root.findItem(widget, "playerSessions")
-      const rows = sessions.contentItem.children[0].children
+      const chooser = root.findItem(widget, "sourceChooser")
+      const rows = chooser.contentItem.children[0].children
+      const summary = root.findItem(widget, "selectionSummary")
       const result = {
-        empty: "", players: {}, summary: "",
+        empty: "", players: {}, summary: summary.visible ? summary.text : "",
         popupOpen: widget.opened, automatic: widget.selection.automatic,
         selectedId: widget.selection.selectedId
       }
       for (const row of rows) {
         if (row.objectName === "emptyState" && row.visible) {
           result.empty = row.text
-        } else if (row.objectName === "selectionSummary" && row.visible) {
-          result.summary = row.text
         } else if (row.objectName.startsWith("org.mpris.MediaPlayer2.")) {
           const details = { selected: row.selected }
           const content = row.children.find(child => child.objectName === "details")
