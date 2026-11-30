@@ -20,7 +20,8 @@ Column {
   readonly property bool canPause: player?.canPause ?? false
   readonly property bool canPrevious: player?.canGoPrevious ?? false
   readonly property bool canNext: player?.canGoNext ?? false
-  readonly property Item transportFocus: playPause.enabled ? playPause : null
+  readonly property Item transportFocus: playPause.enabled ? playPause
+    : previous.enabled ? previous : next.enabled ? next : null
   readonly property bool canTogglePlayback: transportPlaying ? canPause : canPlay
 
   readonly property string artworkUrl: active && player ? localArtwork(player.trackArtUrl) : ""
@@ -40,6 +41,8 @@ Column {
     switch (operation) {
     case "play": target.play(); break
     case "pause": target.pause(); break
+    case "previous": target.previous(); break
+    case "next": target.next(); break
     }
   }
 
@@ -227,6 +230,21 @@ Column {
     anchors.horizontalCenter: parent.horizontalCenter
     spacing: Style.space(6)
     visible: !!root.player
+    LayoutMirroring.enabled: false
+    LayoutMirroring.childrenInherit: true
+
+    Plugin.TransportButton {
+      id: previous
+
+      objectName: "transportPrevious"
+      player: root.player
+      foreground: root.foreground
+      enabled: root.active && root.canPrevious
+      operation: "previous"
+      glyph: "⏮︎"
+      text: strings.t("transport.previous")
+      onActivated: function(target, operation) { root.sendTransport(target, operation) }
+    }
 
     Plugin.TransportButton {
       id: playPause
@@ -238,6 +256,21 @@ Column {
       operation: root.transportPlaying ? "pause" : "play"
       glyph: root.transportPlaying ? "⏸︎" : "▶︎"
       text: strings.t(root.transportPlaying ? "transport.pause" : "transport.play")
+      KeyNavigation.left: previous
+      KeyNavigation.right: next
+      onActivated: function(target, operation) { root.sendTransport(target, operation) }
+    }
+
+    Plugin.TransportButton {
+      id: next
+
+      objectName: "transportNext"
+      player: root.player
+      foreground: root.foreground
+      enabled: root.active && root.canNext
+      operation: "next"
+      glyph: "⏭︎"
+      text: strings.t("transport.next")
       onActivated: function(target, operation) { root.sendTransport(target, operation) }
     }
   }

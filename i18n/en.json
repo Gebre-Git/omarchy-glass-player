@@ -25,5 +25,7 @@
   "nowPlaying.durationOnly": "Duration %1",
   "nowPlaying.timeline": "%1 / %2 · %3 remaining",
   "transport.play": "Play",
-  "transport.pause": "Pause"
+  "transport.pause": "Pause",
+  "transport.previous": "Previous",
+  "transport.next": "Next"
 }
