@@ -5,6 +5,7 @@ import QtQuick.Controls
 import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
+import "." as Plugin
 
 Column {
   id: root
@@ -19,6 +20,7 @@ Column {
   readonly property bool canPause: player?.canPause ?? false
   readonly property bool canPrevious: player?.canGoPrevious ?? false
   readonly property bool canNext: player?.canGoNext ?? false
+  readonly property Item transportFocus: playPause.enabled ? playPause : null
   readonly property bool canTogglePlayback: transportPlaying ? canPause : canPlay
 
   readonly property string artworkUrl: active && player ? localArtwork(player.trackArtUrl) : ""
@@ -33,6 +35,13 @@ Column {
 
   objectName: "nowPlaying"
   spacing: Style.space(4)
+
+  function sendTransport(target: MprisPlayer, operation: string) {
+    switch (operation) {
+    case "play": target.play(); break
+    case "pause": target.pause(); break
+    }
+  }
 
   function localArtwork(url: string): string {
     if (url.length <= 4096 && url.startsWith("file:///")) return url
@@ -211,6 +220,25 @@ Column {
         radius: height / 2
         color: Commons.Color.accent
       }
+    }
+  }
+
+  Row {
+    anchors.horizontalCenter: parent.horizontalCenter
+    spacing: Style.space(6)
+    visible: !!root.player
+
+    Plugin.TransportButton {
+      id: playPause
+
+      objectName: "transportPlayPause"
+      player: root.player
+      foreground: root.foreground
+      enabled: root.active && root.canTogglePlayback
+      operation: root.transportPlaying ? "pause" : "play"
+      glyph: root.transportPlaying ? "⏸︎" : "▶︎"
+      text: strings.t(root.transportPlaying ? "transport.pause" : "transport.play")
+      onActivated: function(target, operation) { root.sendTransport(target, operation) }
     }
   }
 }

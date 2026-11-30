@@ -15,6 +15,7 @@ Item {
   required property color foreground
   required property var selection
   required property bool panelOpen
+  readonly property Item transportFocus: nowPlaying.transportFocus
   readonly property MprisPlayer selectedPlayer: selection.selectedPlayer
 
   objectName: "playerSessions"
@@ -71,6 +72,8 @@ Item {
     }
 
     Plugin.NowPlaying {
+      id: nowPlaying
+
       width: header.width
       player: root.selectedPlayer
       active: root.panelOpen
