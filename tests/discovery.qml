@@ -85,6 +85,17 @@ ShellRoot {
       return events.mouseClick(button, x, y, Qt.LeftButton, Qt.NoModifier, 0)
     }
 
+    function seekInput(phase: string, fraction: real): bool {
+      const timeline = root.findItem(widget, "nowPlayingProgress")
+      const x = timeline.width * fraction
+      const y = timeline.height / 2
+      if (phase === "escape") return events.keyClick(Qt.Key_Escape, Qt.NoModifier, 0)
+      if (phase === "press") return events.mousePress(timeline, x, y, Qt.LeftButton, Qt.NoModifier, 0)
+      if (phase === "move") return events.mouseMove(timeline, x, y, 0, Qt.LeftButton, Qt.NoModifier)
+      if (phase === "release") return events.mouseRelease(timeline, x, y, Qt.LeftButton, Qt.NoModifier, 0)
+      return events.mouseClick(timeline, x, y, Qt.LeftButton, Qt.NoModifier, 0)
+    }
+
     function reopenNowPlaying(): string {
       widget.open()
       return fixture.nowPlaying()
@@ -105,6 +116,10 @@ ShellRoot {
         elapsed: view.elapsed,
         time: root.findItem(view, "nowPlayingTime").text,
         progress: progress.visible ? progress.position : null,
+        seekAvailable: progress.seekAvailable,
+        preview: progress.preview,
+        pending: progress.pending,
+        shown: progress.shown,
         art: {
           status: image?.status ?? Image.Null,
           ready: banner.ready,

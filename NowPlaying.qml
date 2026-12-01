@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
@@ -73,6 +72,7 @@ Column {
     function onPositionChanged() {
       root.waitingForPosition = false
       root.refreshPosition()
+      timeline.positionUpdated()
     }
     function onPositionSupportedChanged() { root.refreshPosition() }
     function onPlaybackStateChanged() { root.refreshPosition() }
@@ -187,43 +187,28 @@ Column {
   }
 
   TrackText {
+    id: timeLabel
     objectName: "nowPlayingTime"
     visible: root.hasElapsed || root.hasDuration
     text: {
       if (!root.hasElapsed) return root.hasDuration
         ? strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration)) : ""
       if (!root.hasDuration) return root.formatTime(root.elapsed)
-      const remaining = Math.max(0, Math.floor(root.duration) - Math.floor(root.elapsed))
+      const remaining = Math.max(0, Math.floor(root.duration) - Math.floor(timeline.shown))
       return strings.t("nowPlaying.timeline")
-        .arg(root.formatTime(root.elapsed)).arg(root.formatTime(root.duration)).arg(root.formatTime(remaining))
+        .arg(root.formatTime(timeline.shown)).arg(root.formatTime(root.duration)).arg(root.formatTime(remaining))
     }
   }
 
-  ProgressBar {
-    id: progress
-
-    objectName: "nowPlayingProgress"
+  Plugin.SeekTimeline {
+    id: timeline
     width: root.width
-    padding: 0
-    visible: root.hasElapsed && root.hasDuration
-    to: root.hasDuration ? root.duration : 1
-    value: visible ? Math.min(root.elapsed, to) : 0
-
-    background: Rectangle {
-      implicitHeight: Style.space(5)
-      radius: height / 2
-      color: Style.selectedFillFor(root.foreground, Commons.Color.accent)
-    }
-
-    contentItem: Item {
-      Rectangle {
-        x: progress.mirrored ? parent.width - width : 0
-        width: parent.width * progress.position
-        height: parent.height
-        radius: height / 2
-        color: Commons.Color.accent
-      }
-    }
+    player: root.player
+    panelOpen: root.active
+    elapsed: root.elapsed
+    duration: root.duration
+    foreground: root.foreground
+    accessibleLabel: timeLabel.text
   }
 
   Row {
