@@ -15,18 +15,16 @@ Column {
 
   readonly property string nativeService: player?.dbusName ?? ""
   readonly property bool nativeUsable: {
-    evidenceRevision
     return !!player?.canControl && !!player.volumeSupported && validVolume(player.volume)
-      && !ignored.has(player)
+      && !evidence.ignored.has(player)
   }
   readonly property var route: findStream()
   readonly property string backend: nativeUsable ? "mpris" : route.node ? "stream" : ""
   readonly property var stream: backend === "stream" ? route.node : null
   readonly property real actual: {
     if (stream) return stream.audio.volume
-    evidenceRevision
     if (!player?.volumeSupported) return NaN
-    const reading = readbacks.get(player)
+    const reading = evidence.readbacks.get(player)
     return reading && reading.cached === player.volume ? reading.value : player.volume
   }
   readonly property real shown: Number.isFinite(preview) ? preview : actual
@@ -36,9 +34,7 @@ Column {
     : route.ambiguous ? strings.t("volume.ambiguous") : strings.t("volume.unavailable")
   readonly property bool adjustable: panelOpen && backend !== "" && validVolume(actual)
 
-  property var ignored: new WeakSet()
-  property var readbacks: new WeakMap()
-  property int evidenceRevision: 0
+  property var evidence: ({ ignored: new WeakSet(), readbacks: new WeakMap() })
   property bool writingNative: false
   property MprisPlayer heldPlayer: null
   property string heldBackend: ""
@@ -58,6 +54,11 @@ Column {
   Plugin.VolumeGraph {
     id: graph
     active: root.panelOpen && !!root.player && !root.nativeUsable
+  }
+
+  function publishEvidence() {
+    // The weak collections do not notify bindings when their contents change.
+    evidence = { ignored: evidence.ignored, readbacks: evidence.readbacks }
   }
 
   function validVolume(value: real): bool {
@@ -101,7 +102,7 @@ Column {
     heldPlayer = null
     heldBackend = ""
     heldStream = null
-    preview = NaN
+    if (Number.isFinite(preview)) preview = NaN
   }
 
   function cancelConfirmation() {
@@ -117,15 +118,15 @@ Column {
   }
 
   onPlayerChanged: resetContext()
-  onBackendChanged: cancelGesture()
-  onStreamChanged: cancelGesture()
-  onAdjustableChanged: if (!adjustable) cancelGesture()
+  onBackendChanged: if (heldPlayer) cancelGesture()
+  onStreamChanged: if (heldPlayer) cancelGesture()
+  onAdjustableChanged: if (!adjustable && heldPlayer) cancelGesture()
   onPanelOpenChanged: if (!panelOpen) resetContext()
 
   Connections {
     target: root.player
     function onVolumeChanged() {
-      if (!root.writingNative && root.readbacks.delete(root.player)) root.evidenceRevision++
+      if (!root.writingNative && root.evidence.readbacks.delete(root.player)) root.publishEvidence()
     }
   }
 
@@ -212,10 +213,10 @@ Column {
       try {
         const result = JSON.parse(reply.text)
         if (result.type !== "d" || !root.validVolume(result.data)) return
-        root.readbacks.set(check.player, { cached: check.player.volume, value: result.data })
+        root.evidence.readbacks.set(check.player, { cached: check.player.volume, value: result.data })
         if (Math.abs(check.requested - check.original) >= 0.05
-            && Math.abs(result.data - check.original) < 0.005) root.ignored.add(check.player)
-        root.evidenceRevision++
+            && Math.abs(result.data - check.original) < 0.005) root.evidence.ignored.add(check.player)
+        root.publishEvidence()
       } catch (error) {
         // Keep the native reading when the authoritative read is unavailable.
       }
