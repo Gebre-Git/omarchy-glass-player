@@ -32,6 +32,7 @@ Item {
   property real beforeSeek: 0
   property double issuedAt: 0
   property int request: 0
+  property bool issuingAbsoluteSeek: false
 
   objectName: "nowPlayingProgress"
   visible: hasProgress
@@ -87,14 +88,21 @@ Item {
     issuedAt = Date.now()
     pending = seconds
     cancelGesture()
-    // Quickshell seek() takes relative seconds. Its position setter updates
-    // the cache optimistically, so use seek() and await player feedback.
-    target.seek(seconds - beforeSeek)
+    if (target.metadata["mpris:trackid"]) {
+      // SetPosition targets the track. Quickshell updates its cache during
+      // this assignment, so that notification cannot confirm the seek.
+      issuingAbsoluteSeek = true
+      target.position = seconds
+      issuingAbsoluteSeek = false
+    } else {
+      target.seek(seconds - beforeSeek)
+    }
     confirmDelay.restart()
     confirmationDeadline.restart()
   }
 
   function positionUpdated() {
+    if (issuingAbsoluteSeek) return
     if (!Number.isFinite(pending)) {
       correction = 0
       return
