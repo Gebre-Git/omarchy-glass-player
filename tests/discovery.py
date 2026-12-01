@@ -720,7 +720,7 @@ def main():
         shutil.copytree(shell_path / "Ui", stage / "Ui")
         shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "Ui")
         for filename in ("qmldir", "BarWidget.qml", "PlayerPopup.qml",
-                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml"):
+                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml", "SeekTimeline.qml"):
             shutil.copy(ROOT / filename, stage)
         shutil.copytree(ROOT / "i18n", stage / "i18n")
         runtime = stage / "runtime"
