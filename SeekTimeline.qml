@@ -51,6 +51,7 @@ Item {
     pending = NaN
     request++
     confirmDelay.stop()
+    confirmationDeadline.stop()
     probe.running = false
   }
 
@@ -90,6 +91,7 @@ Item {
     // the cache optimistically, so use seek() and await player feedback.
     target.seek(seconds - beforeSeek)
     confirmDelay.restart()
+    confirmationDeadline.restart()
   }
 
   function positionUpdated() {
@@ -119,6 +121,12 @@ Item {
                        name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "Position"]
       probe.running = true
     }
+  }
+
+  Timer {
+    id: confirmationDeadline
+    interval: 1500
+    onTriggered: root.clearPending()
   }
 
   Process {
