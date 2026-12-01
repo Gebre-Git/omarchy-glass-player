@@ -4,9 +4,9 @@ Omarchy Glass Player adds a music-note button and a theme-native popup to the
 Omarchy Quattro bar. Click the note to open it, then click it again, press
 Escape, or click outside to dismiss it.
 
-Phase 1, Step 5 adds playback controls to Now Playing for the selected MPRIS
-session. The popup keeps the track info visible while the source chooser scrolls.
-Interactive seeking and audio-stream volume are planned for later steps.
+Phase 1, Step 6 adds seeking to Now Playing for the selected MPRIS session.
+The popup keeps track information visible while the source chooser scrolls.
+Volume control is planned for a later step.
 
 ## Now Playing
 
@@ -38,8 +38,7 @@ view. A pending press is canceled if its source or action changes before release
 Previous and Next are enabled independently from the player's MPRIS
 capabilities. A playlist boundary or the player's own queue support can make
 either button unavailable. The player determines how skipping behaves. Play
-and Pause depend on the corresponding playback capability. The timing display
-and progress bar are read-only.
+and Pause depend on the corresponding playback capability.
 
 With `mpv` and `mpv-mpris` installed, start two local tracks in one mpv instance.
 
@@ -51,6 +50,22 @@ Open the music-note popup and select mpv if needed. Activate Next to advance to
 track B, then Previous to return to track A. Use the center button to pause and
 resume. Leave another player open and check that its playback state stays the
 same.
+
+## Seek within a track
+
+With a usable position, a finite positive duration, and MPRIS seek capability,
+the timeline has a draggable thumb. Click the rail or drag to preview a
+timestamp. The elapsed and remaining times follow the pointer until release,
+when the plugin sends one seek. Paused playback stays paused. Known-duration
+tracks without seeking keep their read-only progress. Missing or zero duration
+leaves the elapsed time visible when the player supplies a position.
+
+Changing the session or track, losing seek capability, pressing Escape, or
+closing the popup cancels the preview without sending a seek. The plugin uses
+an absolute position in seconds when the session exposes a track ID and a
+relative seek otherwise. It reconciles the preview with the player's update,
+or reads the MPRIS Position once if confirmation is delayed. The preview clears
+within 1.5 seconds when a seek goes unconfirmed.
 
 ## Player selection
 
@@ -88,7 +103,7 @@ omarchy plugin validate .
   /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" \
     "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
     "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" \
-    "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml"
+    "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml" "$PWD/SeekTimeline.qml"
 )
 ```
 
@@ -106,7 +121,7 @@ plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
   install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
-    PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml "$plugin_dir/" &&
+    PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml "$plugin_dir/" &&
   install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
   omarchy plugin validate "$plugin_dir" &&
   omarchy-shell shell rescanPlugins
@@ -159,7 +174,10 @@ in-flight artwork request, missing artwork and duration, zero position,
 hour-long tracks, pause/resume, external seeks, and an immediate position read
 on reopen. The read-only scenarios record zero playback, seek, or volume
 commands. Transport scenarios use Qt mouse and keyboard events on the popup's
-actual buttons and check the exact method, recipient, and call count.
+actual buttons and check the exact method, recipient, and call count. Seek
+fixtures use the actual slider to verify preview, release, absolute and relative
+units, rounded or ignored requests, and cancellation. They also check that
+seeking sends no playback or volume commands.
 
 On the desktop, start a YouTube playlist in Chromium, a music file in Telegram
 Desktop, or a local track in mpv with the `mpv-mpris` plugin. Leave the popup
@@ -199,6 +217,14 @@ capabilities for the sessions and queue positions used in this run.
 Manifest validation and QML lint passed. The separate isolated D-Bus suite
 passed 81 checks, including exact command counts, disabled controls, and
 cancellation on both pointer and keyboard release.
+
+### Step 6 live desktop observations
+
+| App | Preview and player result |
+| --- | --- |
+| Chromium | On the 4:58 video “Beat It”, the forward preview showed `2:15` and the backward preview showed `0:59`. The running player reported 136.55 s and 60.65 s about 0.9 s after the respective releases. The bus trace recorded one absolute seek per release, both to Chromium. |
+| mpv with `mpv-mpris` | The local 3:00 FLAC started paused at `0:00`. A drag to `1:00` landed at 60.247 s, and mpv remained paused. It received no seek while Chromium was being tested. |
+| Telegram Desktop | Live verification pending. Telegram exposed no MPRIS media session. Play a music file, reopen the popup, and select Telegram. Check for elapsed-only timing at zero duration, or drag the slider if the track reports a positive duration and supports seeking. |
 
 “Reported” means that Quickshell received a positive capability flag for the
 current session state. “Unsupported” means the action or property is unavailable
