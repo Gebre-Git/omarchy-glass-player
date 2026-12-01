@@ -38,6 +38,8 @@ class Fixture(dbus.service.Object):
         self.bus.set_exit_on_disconnect(False)
         self.name = name
         self.commands = []
+        self.seeks = []
+        self.seek_response = "round"
         self.bus.add_message_filter(self.record_command)
         bus_name = dbus.service.BusName(name, bus=self.bus, do_not_queue=True)
         super().__init__(bus_name, "/org/mpris/MediaPlayer2")
@@ -117,6 +119,23 @@ class Fixture(dbus.service.Object):
     @dbus.service.method(PLAYER, in_signature="", out_signature="")
     def Next(self):
         pass
+
+    @dbus.service.method(PLAYER, in_signature="x", out_signature="")
+    def Seek(self, offset):
+        self.apply_seek(int(self.player["Position"]) + int(offset))
+
+    @dbus.service.method(PLAYER, in_signature="ox", out_signature="")
+    def SetPosition(self, track, position):
+        if track == self.player["Metadata"].get("mpris:trackid"):
+            self.apply_seek(int(position))
+
+    def apply_seek(self, target):
+        self.seeks.append((self.name, target))
+        if self.seek_response != "ignore":
+            rounded = round(target / 1_000_000)
+            self.player["Position"] = dbus.Int64(rounded * 1_000_000)
+            if self.seek_response == "round":
+                self.Seeked(self.player["Position"])
 
     @dbus.service.signal(PLAYER, signature="x")
     def Seeked(self, position):
@@ -706,6 +725,180 @@ def verify_transport_cancellation(config, launch):
     print("PASS: canceled pointer and keyboard releases, reopening, pinning, and Auto send zero commands", flush=True)
 
 
+def verify_seek_slider(config, launch):
+    first = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    second = on_bus(Fixture, CHROMIUM_B, True, "Paused", "Chromium")
+    players = (first, second)
+    long_track = Fixture.metadata("Long mix", duration=7_200_000_000)
+    on_bus(first.change, {"Metadata": long_track})
+
+    def read():
+        return json.loads(shell_call(config, "nowPlaying").stdout)
+
+    def wait(description, predicate):
+        return wait_for(config, description, predicate, method="nowPlaying")
+
+    def pointer(phase, fraction=0.5):
+        result = shell_call(config, "seekInput", phase, str(fraction))
+        assert result.stdout.strip() == "true", result
+
+    def choose(name):
+        assert shell_call(config, "choose", name).stdout.strip() == "true"
+
+    def require_preview(fraction):
+        snapshot = read()
+        target = snapshot["preview"]
+        assert target is not None and abs(target / 7200 - fraction) < 0.015, snapshot
+        assert abs(snapshot["progress"] - target / 7200) < 0.001, snapshot
+        hours, remainder = divmod(int(target), 3600)
+        minutes, seconds = divmod(remainder, 60)
+        timestamp = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
+        assert snapshot["time"].startswith(timestamp + " / 2:00:00"), snapshot
+        return target
+
+    expected = []
+
+    def only_expected():
+        assert_commands(players, *((CHROMIUM_A, method) for method, target in expected))
+        actual = on_bus(lambda: first.seeks + second.seeks)
+        assert len(actual) == len(expected), actual
+        assert all(name == CHROMIUM_A and abs(value / 1_000_000 - target) < 0.01
+                   for (name, value), (_, target) in zip(actual, expected)), (actual, expected)
+
+    with launch():
+        wait_for(config, "two same-name seek fixtures are ready", lambda state:
+                 set(state["players"]) == {CHROMIUM_A, CHROMIUM_B})
+        choose(CHROMIUM_A)
+        wait("a paused position of zero enables the slider", lambda state:
+             state["id"] == CHROMIUM_A and state["seekAvailable"]
+             and state["shown"] == 0 and not state["playing"])
+
+        pointer("press", 0.2)
+        require_preview(0.2)
+        pointer("move", 0.8)
+        require_preview(0.8)
+        pointer("move", 0.6)
+        expected_target = require_preview(0.6)
+        only_expected()
+        pointer("release", 0.6)
+        expected.append(("SetPosition", expected_target))
+        only_expected()
+        wait("forward release sends one seek and displays the rounded player position", lambda state:
+             state["pending"] is None and abs(state["shown"] - expected_target) < 10
+             and not state["playing"] and state["shown"] == round(state["shown"]))
+
+        # A pointer press and drag never send commands, even while moving backward.
+        pointer("press", 0.6)
+        pointer("move", 0.15)
+        target = require_preview(0.15)
+        only_expected()
+        pointer("release", 0.15)
+        expected.append(("SetPosition", target))
+        only_expected()
+        wait("backward drag leaves playback paused", lambda state:
+             state["pending"] is None and abs(state["shown"] - target) < 10 and not state["playing"])
+
+        on_bus(setattr, first, "seek_response", "silent")
+        pointer("click", 0.5)
+        expected.append(("SetPosition", 3600))
+        only_expected()
+        wait("single click reconciles a silent, successful seek", lambda state:
+             state["pending"] is None and state["shown"] == 3600)
+
+        on_bus(setattr, first, "seek_response", "ignore")
+        pointer("press", 0.25)
+        expected.append(("SetPosition", require_preview(0.25)))
+        pointer("release", 0.25)
+        only_expected()
+        wait("an ignored seek stops previewing and restores the real position", lambda state:
+             state["pending"] is None and state["shown"] == 3600)
+
+        on_bus(first.change, {"PlaybackStatus": "Playing"})
+        wait("playback is running before a held preview", lambda state: state["playing"])
+        pointer("press", 0.3)
+        held = require_preview(0.3)
+        sampled = read()["elapsed"]
+        wait("the playback clock advances without moving the preview", lambda state:
+             state["elapsed"] > sampled + 0.3 and state["shown"] == held)
+        on_bus(first.change, {"PlaybackStatus": "Paused"})
+        on_bus(first.change, {"Metadata": Fixture.metadata("Replacement", duration=7_200_000_000)})
+        wait("track replacement cancels a drag on the same session", lambda state:
+             state["title"] == "Replacement" and state["preview"] is None)
+        pointer("release", 0.45)
+        only_expected()
+
+        pointer("press", 0.3)
+        choose(CHROMIUM_B)
+        wait("pinning the other Chromium cancels the first session's drag", lambda state:
+             state["id"] == CHROMIUM_B and state["preview"] is None)
+        pointer("release", 0.45)
+        only_expected()
+
+        choose("")
+        assert read()["id"] == CHROMIUM_A
+        pointer("press", 0.3)
+        on_bus(second.change, {"PlaybackStatus": "Playing"})
+        wait("Auto handoff cancels the held preview", lambda state:
+             state["id"] == CHROMIUM_B and state["preview"] is None)
+        pointer("release")
+        only_expected()
+        on_bus(second.change, {"PlaybackStatus": "Paused"})
+
+        choose(CHROMIUM_A)
+        pointer("press", 0.3)
+        on_bus(first.change, {"CanSeek": False})
+        wait("loss of seek capability leaves read-only progress", lambda state:
+             not state["seekAvailable"] and state["progress"] is not None and state["preview"] is None)
+        on_bus(first.change, {"CanSeek": True})
+        wait("seek capability can return before the canceled pointer is released", lambda state:
+             state["seekAvailable"])
+        pointer("release", 0.45)
+        only_expected()
+
+        pointer("press", 0.3)
+        assert shell_call(config, "showPopup", "false").stdout.strip() == "false"
+        pointer("release", 0.45)
+        wait("popup dismissal clears a held preview", lambda state: state["preview"] is None)
+        assert shell_call(config, "showPopup", "true").stdout.strip() == "true"
+        only_expected()
+
+        pointer("press", 0.3)
+        pointer("escape")
+        wait("Escape dismisses the popup and cancels the preview", lambda state:
+             state["preview"] is None and state["progress"] is None)
+        pointer("release")
+        assert shell_call(config, "showPopup", "true").stdout.strip() == "true"
+        only_expected()
+
+        metadata = Fixture.metadata("Missing track ID", duration=7_200_000_000)
+        del metadata["mpris:trackid"]
+        on_bus(first.change, {"Metadata": metadata})
+        on_bus(setattr, first, "seek_response", "round")
+        wait("a seekable track without a track ID keeps its slider", lambda state:
+             state["title"] == "Missing track ID" and state["seekAvailable"])
+        pointer("press", 0.4)
+        expected.append(("Seek", require_preview(0.4)))
+        pointer("release", 0.4)
+        only_expected()
+
+        choose("")
+        choose(CHROMIUM_A)
+        pointer("press", 0.3)
+        on_bus(first.close)
+        wait("session removal cancels the drag and selects the surviving player", lambda state:
+             state["id"] == CHROMIUM_B and state["preview"] is None)
+        pointer("release")
+        for duration in (0, None):
+            on_bus(second.change, {"Metadata": Fixture.metadata("No usable duration", duration=duration)})
+            wait("zero or missing duration shows elapsed-only timing", lambda state:
+                 state["title"] == "No usable duration" and state["time"] == "0:00"
+                 and state["progress"] is None and not state["seekAvailable"])
+        only_expected()
+        on_bus(second.close)
+
+    print("PASS: slider gestures sent only the expected seeks, with no playback or volume calls", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -750,6 +943,7 @@ def main():
         verify_transport_toggle(config, launch)
         verify_queue_controls(config, launch)
         verify_transport_cancellation(config, launch)
+        verify_seek_slider(config, launch)
 
     loop.quit()
     thread.join(timeout=3)
