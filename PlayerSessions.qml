@@ -21,6 +21,7 @@ Item {
   objectName: "playerSessions"
   readonly property int sectionSpacing: Style.space(8)
   implicitHeight: header.implicitHeight + rows.implicitHeight + sectionSpacing
+    + (playerVolume.visible ? playerVolume.implicitHeight + sectionSpacing : 0)
 
   Commons.Translations {
     id: strings
@@ -104,7 +105,8 @@ Item {
     objectName: "sourceChooser"
     anchors.top: header.bottom
     anchors.topMargin: root.sectionSpacing
-    anchors.bottom: parent.bottom
+    anchors.bottom: playerVolume.visible ? playerVolume.top : parent.bottom
+    anchors.bottomMargin: playerVolume.visible ? root.sectionSpacing : 0
     width: root.width
     contentWidth: width
     contentHeight: rows.implicitHeight
@@ -227,5 +229,13 @@ Item {
         }
       }
     }
+  }
+  Plugin.PlayerVolume {
+    id: playerVolume
+    anchors.bottom: parent.bottom
+    width: header.width
+    player: root.selectedPlayer
+    panelOpen: root.panelOpen
+    foreground: root.foreground
   }
 }

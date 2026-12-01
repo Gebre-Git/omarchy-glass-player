@@ -27,5 +27,11 @@
   "transport.play": "Play",
   "transport.pause": "Pause",
   "transport.previous": "Previous",
-  "transport.next": "Next"
+  "transport.next": "Next",
+  "volume.label": "Player volume",
+  "volume.percent": "%1 · %2%",
+  "volume.native": "Volume reported by the selected player",
+  "volume.stream": "Volume of the selected player's playback stream",
+  "volume.ambiguous": "Volume unavailable because more than one session or stream matches",
+  "volume.unavailable": "The player has no usable volume control or uniquely matched playback stream"
 }

@@ -85,6 +85,40 @@ ShellRoot {
       return events.mouseClick(button, x, y, Qt.LeftButton, Qt.NoModifier, 0)
     }
 
+    function volumeState(): string {
+      const view = root.findItem(widget, "playerVolume")
+      const graph = root.findItem(view, "fixtureVolumeGraph")
+      return JSON.stringify({
+        id: view.player?.dbusName, actual: view.actual, shown: view.shown,
+        backend: view.backend, adjustable: view.adjustable, explanation: view.explanation,
+        stream: graph.streamAudio.volume, writes: graph.streamAudio.writes,
+        master: graph.masterAudio.volume, masterWrites: graph.masterAudio.writes
+      })
+    }
+
+    function configureVolume(owners: string, parents: string, hasStream: bool): void {
+      const view = root.findItem(widget, "playerVolume")
+      root.findItem(view, "fixtureVolumeGraph").configure(JSON.parse(owners), JSON.parse(parents), hasStream)
+    }
+
+    function volumeInput(phase: string, fraction: real): bool {
+      const slider = root.findItem(widget, "volumeSlider")
+      const x = slider.width * fraction
+      const y = slider.height / 2
+      if (phase === "press") return events.mousePress(slider, x, y, Qt.LeftButton, Qt.NoModifier, 0)
+      if (phase === "move") return events.mouseMove(slider, x, y, 0, Qt.LeftButton, Qt.NoModifier)
+      if (phase === "release") return events.mouseRelease(slider, x, y, Qt.LeftButton, Qt.NoModifier, 0)
+      return events.mouseClick(slider, x, y, Qt.LeftButton, Qt.NoModifier, 0)
+    }
+
+    function queueVolumeThenSwitch(sessionId: string): bool {
+      fixture.volumeInput("press", 0.2)
+      fixture.volumeInput("move", 0.85)
+      const view = root.findItem(widget, "playerVolume")
+      const queued = view.heldPlayer && view.preview !== view.lastWrite
+      return fixture.choose(sessionId) && queued
+    }
+
     function seekInput(phase: string, fraction: real): bool {
       const timeline = root.findItem(widget, "nowPlayingProgress")
       const x = timeline.width * fraction

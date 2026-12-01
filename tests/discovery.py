@@ -39,6 +39,8 @@ class Fixture(dbus.service.Object):
         self.name = name
         self.commands = []
         self.seeks = []
+        self.volume_writes = []
+        self.volume_response = "accept"
         self.seek_response = "round"
         self.bus.add_message_filter(self.record_command)
         bus_name = dbus.service.BusName(name, bus=self.bus, do_not_queue=True)
@@ -93,6 +95,15 @@ class Fixture(dbus.service.Object):
                 name="org.freedesktop.DBus.Error.UnknownProperty"
             )
         return values[property_name]
+
+    @dbus.service.method(PROPERTIES, in_signature="ssv", out_signature="")
+    def Set(self, interface, property_name, value):
+        if interface == PLAYER and property_name == "Volume":
+            self.volume_writes.append(float(value))
+            if self.volume_response == "ignore":
+                return
+            actual = round(float(value), 1) if self.volume_response == "round" else float(value)
+            self.change({"Volume": dbus.Double(actual)})
 
     @dbus.service.signal(PROPERTIES, signature="sa{sv}as")
     def PropertiesChanged(self, interface, changed, invalidated):
@@ -899,6 +910,102 @@ def verify_seek_slider(config, launch):
     print("PASS: slider gestures sent only the expected seeks, with no playback or volume calls", flush=True)
 
 
+def verify_player_volume(config, launch):
+    first = on_bus(Fixture, CHROMIUM_A, True, "Paused", "Chromium")
+    second = on_bus(Fixture, CHROMIUM_B, True, "Paused", "Chromium")
+    players = (first, second)
+    on_bus(second.change, {"Volume": dbus.Double(1.25)})
+
+    def choose(name):
+        assert shell_call(config, "choose", name).stdout.strip() == "true"
+
+    def read():
+        return json.loads(shell_call(config, "volumeState").stdout)
+
+    def wait(description, matches):
+        return wait_for(config, description, matches, method="volumeState")
+
+    def pointer(phase, fraction):
+        assert shell_call(config, "volumeInput", phase, str(fraction)).stdout.strip() == "true"
+
+    def graph(second_pid, has_stream=True):
+        shell_call(config, "configureVolume", json.dumps({CHROMIUM_A: 101, CHROMIUM_B: second_pid}),
+                   json.dumps({201: 101, 101: 1, 102: 1}), str(has_stream).lower())
+
+    def writes(player):
+        return on_bus(lambda: player.volume_writes.copy())
+
+    with launch():
+        wait_for(config, "both paused volume fixtures are discovered", lambda state:
+                 set(state["players"]) == {CHROMIUM_A, CHROMIUM_B})
+        choose(CHROMIUM_B)
+        wait("selecting a boosted player preserves 125%", lambda state:
+             state["id"] == CHROMIUM_B and state["actual"] == 1.25)
+        choose(CHROMIUM_A)
+        wait("selecting another paused player immediately displays adjustable zero", lambda state:
+             state["id"] == CHROMIUM_A and state["actual"] == 0 and state["adjustable"])
+        assert_commands(players)
+
+        pointer("press", 0.23)
+        wait("volume writes begin during the gesture", lambda state: state["actual"] > 0.15)
+        pointer("move", 0.46)
+        pointer("release", 0.7)
+        wait("native drag delivers its final volume", lambda state: abs(state["actual"] - 0.7) < 0.02)
+        assert abs(writes(first)[-1] - 0.7) < 0.02 and writes(second) == []
+
+        on_bus(first.change, {"Volume": dbus.Double(0.31)})
+        count = len(writes(first))
+        wait("external volume changes appear without a write-back", lambda state: state["shown"] == 0.31)
+        assert len(writes(first)) == count
+
+        on_bus(setattr, first, "volume_response", "round")
+        pointer("click", 0.54)
+        wait("a rounded native write is displayed as its actual value", lambda state:
+             state["backend"] == "mpris" and state["actual"] == 0.5 and state["shown"] == 0.5)
+        assert abs(writes(first)[-1] - 0.54) < 0.02
+
+        queued = shell_call(config, "queueVolumeThenSwitch", CHROMIUM_B).stdout.strip()
+        assert queued == "true", queued
+        count_after_switch = len(writes(first))
+        pointer("release", 0.9)
+        wait("source switch leaves the next player boosted with no leaked write", lambda state:
+             state["id"] == CHROMIUM_B and state["actual"] == 1.25)
+        time.sleep(0.13)
+        assert len(writes(first)) == count_after_switch and writes(second) == []
+
+        choose(CHROMIUM_A)
+        on_bus(first.change, {"Volume": dbus.Double(0.8)})
+        on_bus(setattr, first, "volume_response", "ignore")
+        graph(101)
+        pointer("click", 0.42)
+        wait("ignored native write restores the reading and rejects a shared stream", lambda state:
+             not state["adjustable"] and state["actual"] == 0.8 and "more than one" in state["explanation"])
+        native_count = len(writes(first))
+        pointer("click", 0.2)
+        assert read()["stream"] == 0.7 and len(writes(first)) == native_count
+
+        graph(102)
+        wait("an audio child owned by just one session enables the stream backend", lambda state:
+             state["adjustable"] and state["backend"] == "stream")
+        pointer("press", 0.27)
+        pointer("move", 0.39)
+        pointer("release", 0.61)
+        wait("stream fallback applies the final value without modifying master", lambda state:
+             abs(state["stream"] - 0.61) < 0.02 and state["master"] == 0.4)
+        assert len(writes(first)) == native_count and writes(second) == []
+
+        pointer("press", 0.34)
+        graph(102, False)
+        wait("disappearing stream cancels the active adjustment", lambda state: not state["adjustable"])
+        pointer("release", 0.94)
+        assert abs(read()["stream"] - 0.34) < 0.02 and not read()["masterWrites"]
+        assert_commands(players, *((CHROMIUM_A, "Set") for _ in writes(first)))
+        for player in players:
+            on_bus(player.close)
+
+    print("PASS: volume routing never wrote master, playback, seek, or the other session", flush=True)
+
+
 def main():
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
@@ -913,8 +1020,9 @@ def main():
         shutil.copytree(shell_path / "Ui", stage / "Ui")
         shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "Ui")
         for filename in ("qmldir", "BarWidget.qml", "PlayerPopup.qml",
-                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml", "SeekTimeline.qml"):
+                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml", "SeekTimeline.qml", "PlayerVolume.qml", "VolumeGraph.qml"):
             shutil.copy(ROOT / filename, stage)
+        shutil.copy(ROOT / "tests/VolumeGraph.qml", stage / "VolumeGraph.qml")
         shutil.copytree(ROOT / "i18n", stage / "i18n")
         runtime = stage / "runtime"
         runtime.mkdir(mode=0o700)
@@ -944,6 +1052,7 @@ def main():
         verify_queue_controls(config, launch)
         verify_transport_cancellation(config, launch)
         verify_seek_slider(config, launch)
+        verify_player_volume(config, launch)
 
     loop.quit()
     thread.join(timeout=3)

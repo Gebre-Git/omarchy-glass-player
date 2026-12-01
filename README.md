@@ -4,9 +4,9 @@ Omarchy Glass Player adds a music-note button and a theme-native popup to the
 Omarchy Quattro bar. Click the note to open it, then click it again, press
 Escape, or click outside to dismiss it.
 
-Phase 1, Step 6 adds seeking to Now Playing for the selected MPRIS session.
-The popup keeps track information visible while the source chooser scrolls.
-Volume control is planned for a later step.
+Phase 1, Step 7 adds player volume at the bottom of the popup. The popup
+keeps both Now Playing and the volume slider visible while the source chooser
+scrolls.
 
 ## Now Playing
 
@@ -67,6 +67,27 @@ relative seek otherwise. It reconciles the preview with the player's update,
 or reads the MPRIS Position once if confirmation is delayed. The preview clears
 within 1.5 seconds when a seek goes unconfirmed.
 
+## Player volume
+
+The bottom slider reads the volume for the session shown in Now Playing. The
+percentage follows adjustments and external changes. You can adjust from
+0% through 100%. Higher values reported by a player are preserved until you
+adjust the slider.
+
+The popup prefers MPRIS. If that control is unavailable or a readback shows
+that the player ignored a meaningful adjustment, the next gesture uses the
+player's PipeWire playback stream when exactly one stream belongs to exactly
+one session. This match uses D-Bus owner PIDs and PipeWire process IDs, including
+a stream-producing child process. Shared or missing matches leave the slider
+unavailable, with the reason in its tooltip. The slider never writes to the
+default output device.
+
+The first adjustment applies immediately, intermediate writes are coalesced,
+and release delivers the final value. A source, backend, or popup change drops
+queued writes. One gesture uses one backend. A native readback reports what the
+player accepted, including rounded values. Opening the popup and choosing a
+source only read volume.
+
 ## Player selection
 
 - Auto follows the latest observed playback start, including a newly discovered
@@ -103,7 +124,8 @@ omarchy plugin validate .
   /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" \
     "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
     "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" \
-    "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml" "$PWD/SeekTimeline.qml"
+    "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml" "$PWD/SeekTimeline.qml" \
+    "$PWD/PlayerVolume.qml" "$PWD/VolumeGraph.qml"
 )
 ```
 
@@ -121,7 +143,8 @@ plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
   install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
-    PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml "$plugin_dir/" &&
+    PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
+    PlayerVolume.qml VolumeGraph.qml "$plugin_dir/" &&
   install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
   omarchy plugin validate "$plugin_dir" &&
   omarchy-shell shell rescanPlugins
@@ -177,7 +200,10 @@ commands. Transport scenarios use Qt mouse and keyboard events on the popup's
 actual buttons and check the exact method, recipient, and call count. Seek
 fixtures use the actual slider to verify preview, release, absolute and relative
 units, rounded or ignored requests, and cancellation. They also check that
-seeking sends no playback or volume commands.
+seeking sends no playback or volume commands. Volume fixtures drive the actual
+slider with D-Bus players and a stand-in PipeWire graph. They check rounded and
+ignored writes, ambiguous stream ownership, and cancellation before a queued
+write can spill into another session.
 
 On the desktop, start a YouTube playlist in Chromium, a music file in Telegram
 Desktop, or a local track in mpv with the `mpv-mpris` plugin. Leave the popup
@@ -225,6 +251,17 @@ cancellation on both pointer and keyboard release.
 | Chromium | On the 4:58 video “Beat It”, the forward preview showed `2:15` and the backward preview showed `0:59`. The running player reported 136.55 s and 60.65 s about 0.9 s after the respective releases. The bus trace recorded one absolute seek per release, both to Chromium. |
 | mpv with `mpv-mpris` | The local 3:00 FLAC started paused at `0:00`. A drag to `1:00` landed at 60.247 s, and mpv remained paused. It received no seek while Chromium was being tested. |
 | Telegram Desktop | Live verification pending. Telegram exposed no MPRIS media session. Play a music file, reopen the popup, and select Telegram. Check for elapsed-only timing at zero duration, or drag the slider if the track reports a positive duration and supports seeking. |
+
+### Step 7 live desktop observations
+
+The Bluetooth master output was 20% throughout the two-player adjustments.
+The tested Chrome and mpv levels were restored afterward.
+
+| Selected player | Backend | Before → after → restored | Other readings during the adjustment |
+| --- | --- | --- | --- |
+| Chromium test video | PipeWire playback stream after an ignored native write | 100% → 60% → 100% | Native Chromium kept reporting 100%. The other Chromium stream stayed at 100%, mpv at 48%, and master at 20%. |
+| mpv with `mpv-mpris` | MPRIS | 48% → 72% → 48% | Both Chromium streams stayed at 100%, and master stayed at 20%. |
+| Telegram Desktop | Pending | Telegram was running without an MPRIS media session | Play a music file and select Telegram. Verify its volume, then check for elapsed-only timing at zero duration or try a seek with a positive duration and seek support. |
 
 “Reported” means that Quickshell received a positive capability flag for the
 current session state. “Unsupported” means the action or property is unavailable
