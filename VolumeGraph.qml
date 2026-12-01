@@ -46,7 +46,7 @@ QtObject {
   property Process busReader: Process {
     id: bus
     property int ticket: 0
-    command: ["busctl", "--user", "--timeout=500ms", "--json=short", "--no-pager", "list"]
+    command: ["busctl", "--user", "--timeout=500ms", "--json=short", "--no-pager", "--acquired", "list"]
     stdout: StdioCollector { id: busOutput }
     onExited: function(exitCode) {
       if (exitCode !== 0 || ticket !== root.revision || !root.active) return

@@ -121,7 +121,7 @@ Column {
   onBackendChanged: if (heldPlayer) cancelGesture()
   onStreamChanged: if (heldPlayer) cancelGesture()
   onAdjustableChanged: if (!adjustable && heldPlayer) cancelGesture()
-  onPanelOpenChanged: if (!panelOpen) resetContext()
+  onPanelOpenChanged: if (!panelOpen) cancelGesture()
 
   Connections {
     target: root.player
