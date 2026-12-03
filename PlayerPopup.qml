@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
 import "." as Plugin
@@ -17,6 +18,23 @@ Panel {
 
   KeyboardPanel {
     id: panel
+
+    WlrLayershell.namespace: "omarchy-glass-player-stage1"
+
+    // This Omarchy build parents the key catcher to the card's content holder.
+    readonly property BorderSurface glassCard: keys.parent?.parent as BorderSurface
+
+    property Binding glassFill: Binding {
+      target: panel.glassCard
+      property: "color"
+      value: Qt.rgba(0, 0, 0, 0.12)
+    }
+
+    property Binding glassRounding: Binding {
+      target: panel.glassCard
+      property: "radius"
+      value: Style.space(22)
+    }
 
     anchorItem: root.anchorItem
     owner: root.hostWidget
