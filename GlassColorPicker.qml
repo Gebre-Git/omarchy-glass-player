@@ -3,14 +3,28 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import qs.Commons as Commons
+import qs.Ui as Ui
+import "GlassColors.js" as Colors
 
 Column {
   id: root
 
   required property string choice
   required property color foreground
-  readonly property list<Item> focusItems: [neutral, emerald]
+  readonly property list<Item> focusItems: [neutral, emerald, hexField, applyButton]
+  property bool invalidHex: false
   signal chosen(string choice)
+
+  onChoiceChanged: invalidHex = false
+
+  function submitCustom() {
+    const hex = Colors.customHex(hexField.text)
+    invalidHex = hex === ""
+    if (!invalidHex) {
+      hexField.text = hex
+      chosen(hex)
+    }
+  }
 
   objectName: "glassColorPicker"
   spacing: Commons.Style.space(6)
@@ -82,5 +96,62 @@ Column {
       checked: root.choice === "emerald"
       onClicked: root.chosen("emerald")
     }
+  }
+
+  Row {
+    width: parent.width
+    spacing: root.spacing
+
+    TextField {
+      id: hexField
+      objectName: "glassColorHex"
+      width: Commons.Style.space(135)
+      height: applyButton.height
+      maximumLength: 64
+      text: root.choice.startsWith("#") ? root.choice : ""
+      placeholderText: "#RRGGBB"
+      placeholderTextColor: "#bdbdbd"
+      color: root.foreground
+      font.family: Commons.Style.fontFamily
+      font.pixelSize: Commons.Style.fontBaseSize
+      Accessible.name: strings.t("appearance.customHex")
+      Accessible.description: root.invalidHex ? errorLabel.text : ""
+      inputMethodHints: Qt.ImhNoPredictiveText
+      onTextEdited: root.invalidHex = false
+      onAccepted: root.submitCustom()
+
+      background: Rectangle {
+        color: "#2b2b2b"
+        radius: Commons.Style.cornerRadius
+        border.width: 1
+        border.color: root.invalidHex ? "#ffb4ab" : hexField.activeFocus ? root.foreground : "#878787"
+      }
+    }
+
+    Ui.Button {
+      id: applyButton
+      objectName: "glassColorApply"
+      text: strings.t("appearance.applyColor")
+      foreground: root.foreground
+      focusable: true
+      bordered: true
+      Accessible.role: Accessible.Button
+      Accessible.name: text
+      Accessible.onPressAction: root.submitCustom()
+      onClicked: root.submitCustom()
+    }
+  }
+
+  Text {
+    id: errorLabel
+    objectName: "glassColorError"
+    visible: root.invalidHex
+    width: parent.width
+    wrapMode: Text.Wrap
+    text: strings.t("appearance.invalidHex")
+    textFormat: Text.PlainText
+    color: "#ffb4ab"
+    font.family: Commons.Style.fontFamily
+    font.pixelSize: Commons.Style.fontBaseSize
   }
 }
