@@ -25,7 +25,10 @@ Panel {
   required property string glassColorChoice
   signal glassColorChosen(string choice)
   readonly property color glassHue: Colors.hue(glassColorChoice)
-  property int colorIntensity: 50
+  required property int savedColorIntensity
+  property int previewColorIntensity: -1
+  readonly property int colorIntensity: previewColorIntensity < 0 ? savedColorIntensity : previewColorIntensity
+  signal colorIntensityCommitted(int value)
 
   readonly property string glassNamespace: "omarchy-glass-player-stage1"
   property int previewLiquidness: -1
@@ -48,6 +51,7 @@ Panel {
       refractionDelay.stop()
       previewTransparency = -1
       previewLiquidness = -1
+      previewColorIntensity = -1
     }
   }
 
@@ -143,7 +147,12 @@ Panel {
         glassColorChoice: root.glassColorChoice
         glassHue: root.glassHue
         colorIntensity: root.colorIntensity
-        onColorIntensityPreview: value => root.colorIntensity = value
+        onColorIntensityPreview: value => root.previewColorIntensity = value
+        onColorIntensityCommitted: {
+          if (root.opened && root.previewColorIntensity >= 0)
+            root.colorIntensityCommitted(root.previewColorIntensity)
+          root.previewColorIntensity = -1
+        }
         onGlassColorChosen: choice => root.glassColorChosen(choice)
         onLiquidnessPreview: value => root.previewLiquidness = value
         onLiquidnessCommitted: {
@@ -161,6 +170,7 @@ Panel {
           if (appearanceOpen) return
           root.previewTransparency = -1
           root.previewLiquidness = -1
+          root.previewColorIntensity = -1
         }
         foreground: "#f5f5f5"
       }

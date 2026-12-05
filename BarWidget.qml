@@ -14,6 +14,7 @@ BarWidget {
   readonly property string displayName: "Omarchy Glass Player"
   readonly property int savedTransparency: appearanceValue("transparency", 90)
   readonly property int savedLiquidness: appearanceValue("liquidness", 50)
+  readonly property int savedColorIntensity: appearanceValue("colorIntensity", 50)
   readonly property string savedGlassColor: Colors.savedChoice(setting("glassColor", "neutral"))
   readonly property bool opened: popup.opened
   readonly property bool popoutSwitchClosing: popup.popoutSwitchClosing
@@ -60,6 +61,8 @@ BarWidget {
     savedTransparency: root.savedTransparency
     savedLiquidness: root.savedLiquidness
     glassColorChoice: root.savedGlassColor
+    savedColorIntensity: root.savedColorIntensity
+    onColorIntensityCommitted: value => root.saveAppearance("colorIntensity", value, root.savedColorIntensity)
     onTransparencyCommitted: value => root.saveAppearance("transparency", value, root.savedTransparency)
     onLiquidnessCommitted: value => root.saveAppearance("liquidness", value, root.savedLiquidness)
     onGlassColorChosen: choice => root.saveAppearance("glassColor", choice, root.savedGlassColor)
