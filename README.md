@@ -4,9 +4,24 @@ Omarchy Glass Player adds a music-note button and a theme-native popup to the
 Omarchy Quattro bar. Click the note to open it, then click it again, press
 Escape, or click outside to dismiss it.
 
-Phase 1, Step 7 adds player volume at the bottom of the popup. The popup
-keeps both Now Playing and the volume slider visible while the source chooser
-scrolls.
+## Appearance
+
+Open the music note beside the clock and select the gear to the right of
+**Player volume**. From the keyboard, press Tab from the transport controls
+to focus the gear, Enter or Space to open Appearance, and Tab to focus
+**Transparency**. Use the arrow keys to adjust it. Escape closes Appearance
+first, then the popup.
+
+Higher values reveal more of the live backdrop. The slider previews the
+change while you drag and saves on release. Keyboard adjustments save as
+you make them. If no value has been saved, **90%** uses the Stage 2 look.
+With the [Hyprglass preset installed](prototype/README.md), live blur and rim
+refraction stay active throughout the range.
+
+Try both ends of the slider over a bright webpage and a dark terminal.
+The cover, title, and seek controls should stay sharp and readable. Move a
+high-contrast window edge behind the rim to see it bend, then restart the
+shell and reopen Appearance to confirm the saved percentage.
 
 ## Now Playing
 

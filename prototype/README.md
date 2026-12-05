@@ -31,8 +31,9 @@ refraction brought it back to the same position.
 
 ## Reproduce locally
 
-Run these from the repository root on the matching Hyprland version with
-the Omarchy Glass Player already installed. This is a session-only native
+Install or refresh the [Omarchy Glass Player](../README.md#install-locally) from
+this checkout first. Then run these commands from the repository root on
+the matching Hyprland version. This is a session-only native
 load. The guarded config include stays inert if Hyprglass is unloaded.
 
 ```bash
@@ -42,9 +43,7 @@ git clone --branch hyprland-0.56 https://github.com/hyprnux/hyprglass "$stage/hy
 git -C "$stage/hyprglass" checkout --detach 7fc328064c63d9fbaaac8d8204eadf85dcdeae19
 make -C "$stage/hyprglass" -j4
 
-plugin_dir="$HOME/.config/omarchy/plugins/io.github.gebre-git.glass-player"
 hypr_dir="$HOME/.config/hypr"
-install -m644 PlayerPopup.qml "$plugin_dir/"
 install -m644 prototype/live-glass.lua "$hypr_dir/omarchy-glass-player-stage1.lua"
 include='if hl.plugin.hyprglass then dofile(os.getenv("HOME") .. "/.config/hypr/omarchy-glass-player-stage1.lua") end -- omarchy-glass-player-stage1'
 grep -Fxq "$include" "$hypr_dir/hyprland.lua" || printf '%s\n' "$include" >> "$hypr_dir/hyprland.lua"

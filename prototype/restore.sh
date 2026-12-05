@@ -8,7 +8,7 @@ config="$HOME/.config/hypr"
 plugin_dir="$HOME/.config/omarchy/plugins/io.github.gebre-git.glass-player"
 native=/tmp/omarchy-glass-stage1/hyprglass/hyprglass.so
 
-for file in PlayerPopup.qml PlayerSessions.qml NowPlaying.qml SeekTimeline.qml i18n/en.json; do
+for file in BarWidget.qml PlayerPopup.qml PlayerSessions.qml NowPlaying.qml SeekTimeline.qml i18n/en.json; do
   git -C "$repo" show "27da18e:$file" > "$stock"
   install -m644 "$stock" "$plugin_dir/$file"
 done
