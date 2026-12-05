@@ -200,29 +200,49 @@ Column {
     }
   }
 
-  TrackText {
-    id: timeLabel
-    objectName: "nowPlayingTime"
-    visible: root.hasElapsed || root.hasDuration
-    text: {
-      if (!root.hasElapsed) return root.hasDuration
-        ? strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration)) : ""
-      if (!root.hasDuration) return root.formatTime(root.elapsed)
-      const remaining = Math.max(0, Math.floor(root.duration) - Math.floor(timeline.shown))
-      return strings.t("nowPlaying.timeline")
-        .arg(root.formatTime(timeline.shown)).arg(root.formatTime(root.duration)).arg(root.formatTime(remaining))
-    }
-  }
-
-  Plugin.SeekTimeline {
-    id: timeline
+  Column {
     width: root.width
-    player: root.player
-    panelOpen: root.active
-    elapsed: root.elapsed
-    duration: root.duration
-    foreground: root.foreground
-    accessibleLabel: timeLabel.text
+    spacing: Style.space(2)
+    visible: root.hasElapsed || root.hasDuration
+
+    Item {
+      width: parent.width
+      implicitHeight: elapsedLabel.implicitHeight
+
+      TrackText {
+        id: elapsedLabel
+        objectName: "nowPlayingElapsed"
+        anchors.left: parent.left
+        width: parent.width / 2
+        font.bold: true
+        text: root.hasElapsed
+          ? root.formatTime(root.hasDuration ? timeline.shown : root.elapsed)
+          : strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration))
+      }
+
+      TrackText {
+        objectName: "nowPlayingRemaining"
+        anchors.right: parent.right
+        width: parent.width / 2
+        horizontalAlignment: Text.AlignRight
+        visible: timeline.hasProgress
+        text: visible ? strings.t("nowPlaying.remaining").arg(root.formatTime(timeline.remaining)) : ""
+      }
+    }
+
+    Plugin.SeekTimeline {
+      id: timeline
+      width: parent.width
+      player: root.player
+      panelOpen: root.active
+      elapsed: root.elapsed
+      duration: root.duration
+      foreground: root.foreground
+      accessibleLabel: hasProgress
+        ? strings.t("nowPlaying.timeline").arg(elapsedLabel.text)
+          .arg(root.formatTime(duration)).arg(root.formatTime(remaining))
+        : elapsedLabel.text
+    }
   }
 
   Row {
