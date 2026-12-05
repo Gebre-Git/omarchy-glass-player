@@ -15,8 +15,11 @@ first, then the popup.
 Higher values reveal more of the live backdrop. The slider previews the
 change while you drag and saves on release. Keyboard adjustments save as
 you make them. If no value has been saved, **90%** uses the Stage 2 look.
-With the [Hyprglass preset installed](prototype/README.md), live blur and rim
-refraction stay active throughout the range.
+With the [Hyprglass layer control installed](prototype/README.md), use
+**Liquidness** below Transparency to adjust the rim bend. At 0% the backdrop
+still blurs and the edge stays straight. **50%** is the original bend and
+100% bends the edge farther. Liquidness previews during a drag and saves on
+release, separately from Transparency.
 
 Try both ends of the slider over a bright webpage and a dark terminal.
 The cover, title, and seek controls should stay sharp and readable. Move a

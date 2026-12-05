@@ -39,15 +39,20 @@ load. The guarded config include stays inert if Hyprglass is unloaded.
 ```bash
 stage=/tmp/omarchy-glass-stage1
 mkdir -p "$stage"
-git clone --branch hyprland-0.56 https://github.com/hyprnux/hyprglass "$stage/hyprglass"
-git -C "$stage/hyprglass" checkout --detach 7fc328064c63d9fbaaac8d8204eadf85dcdeae19
-make -C "$stage/hyprglass" -j4
+git clone --branch hyprland-0.56 https://github.com/hyprnux/hyprglass "$stage/hyprglass-liquidness"
+git -C "$stage/hyprglass-liquidness" checkout --detach 7fc328064c63d9fbaaac8d8204eadf85dcdeae19
+git -C "$stage/hyprglass-liquidness" apply "$PWD/prototype/hyprglass-liquidness.patch"
+make -C "$stage/hyprglass-liquidness" -j4 HYPRGLASS_VERSION=0.11.0-glass-player
 
 hypr_dir="$HOME/.config/hypr"
 install -m644 prototype/live-glass.lua "$hypr_dir/omarchy-glass-player-stage1.lua"
 include='if hl.plugin.hyprglass then dofile(os.getenv("HOME") .. "/.config/hypr/omarchy-glass-player-stage1.lua") end -- omarchy-glass-player-stage1'
 grep -Fxq "$include" "$hypr_dir/hyprland.lua" || printf '%s\n' "$include" >> "$hypr_dir/hyprland.lua"
-hyprctl plugin load "$stage/hyprglass/hyprglass.so"
+# Unload the Stage 3 build first if it is still loaded.
+if hyprctl plugin list | grep -q 'Version: 0.11.0$'; then
+  hyprctl plugin unload "$stage/hyprglass/hyprglass.so"
+fi
+hyprctl plugin load "$stage/hyprglass-liquidness/hyprglass.so"
 hyprctl reload
 hyprctl configerrors
 omarchy restart shell
@@ -77,6 +82,25 @@ dbus-monitor --session "type='method_call',interface='org.freedesktop.DBus.Prope
 Compare the player's MPRIS Volume and the PipeWire stream and output volumes
 before and after the adjustment. Restart the shell and reopen Appearance to
 check the saved percentage.
+
+## Liquidness verification
+
+The pinned build uses per-layer presets at config load. The patch adds a
+runtime command for explicitly configured layer namespaces. The popup sends
+only its own namespace and a refraction strength from 0 to 2:
+
+```bash
+hyprctl hyprglass layer-refraction omarchy-glass-player-stage1 1
+```
+
+Hold Transparency fixed. With a diagonal edge crossing the same corner,
+compare Liquidness at **0%**, **50%**, and **100%** while dragging. In the live
+test at 100% Transparency, the edge moved 0, 9, and 12 capture pixels at
+one row near the corner. Hyprglass still recorded blur passes at 0%. The
+last value reached settings on release and the same corner rendered after a
+shell restart, even after resetting the runtime strength before restarting.
+The compositor-wide strength and player and default-output volume readings
+stayed the same. The D-Bus monitor recorded zero MPRIS volume writes.
 
 ## Restore
 
