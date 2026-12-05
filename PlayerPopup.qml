@@ -22,7 +22,8 @@ Panel {
   readonly property int transparency: previewTransparency < 0 ? savedTransparency : previewTransparency
   signal transparencyCommitted(int value)
 
-  property string glassColorChoice: "neutral"
+  required property string glassColorChoice
+  signal glassColorChosen(string choice)
   readonly property color glassHue: Colors.hue(glassColorChoice)
 
   readonly property string glassNamespace: "omarchy-glass-player-stage1"
@@ -139,7 +140,7 @@ Panel {
         liquidnessAvailable: root.liquidnessAvailable
         glassColorChoice: root.glassColorChoice
         glassHue: root.glassHue
-        onGlassColorChosen: choice => root.glassColorChoice = choice
+        onGlassColorChosen: choice => root.glassColorChosen(choice)
         onLiquidnessPreview: value => root.previewLiquidness = value
         onLiquidnessCommitted: {
           if (root.opened && root.liquidnessAvailable && root.previewLiquidness >= 0)

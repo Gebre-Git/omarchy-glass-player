@@ -10,3 +10,9 @@ function hue(choice) {
         return "#34d399";
     return customHex(choice) || "transparent";
 }
+
+function savedChoice(value) {
+    if (value === "emerald")
+        return value;
+    return customHex(value) || "neutral";
+}
