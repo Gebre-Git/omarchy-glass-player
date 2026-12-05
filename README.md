@@ -21,10 +21,23 @@ still blurs and the edge stays straight. **50%** is the original bend and
 100% bends the edge farther. Liquidness previews during a drag and saves on
 release, separately from Transparency.
 
-Try both ends of the slider over a bright webpage and a dark terminal.
-The cover, title, and seek controls should stay sharp and readable. Move a
-high-contrast window edge behind the rim to see it bend, then restart the
-shell and reopen Appearance to confirm the saved percentage.
+**Glass color** defaults to Neutral. Choose Emerald or enter six RGB hex
+digits, with an optional leading `#`, and press Enter or **Apply color**.
+An invalid entry leaves the current color active. A valid choice saves
+immediately and adds a subtle hue to the card and the area around the artwork.
+
+Compare Neutral and Emerald over a bright page and a dark terminal. The
+cover, title, and seek controls should stay sharp and readable. Move a
+high-contrast window edge behind the rim to see it bend. Restart the shell
+and reopen Appearance to confirm the saved color and slider values.
+
+On the installed popup, Emerald rendered over a bright Chromium page and a
+dark Foot terminal and returned after restarting the shell. The sampled
+cover pixels matched Neutral, the moving edge still bent with Emerald, and
+Transparency and Liquidness kept their saved values. Invalid hex left the
+active custom color in place.
+
+Run the focused color checks with `node --test tests/glass-colors.mjs`.
 
 ## Now Playing
 
@@ -143,7 +156,7 @@ omarchy plugin validate .
     "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
     "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" \
     "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml" "$PWD/SeekTimeline.qml" \
-    "$PWD/PlayerVolume.qml" "$PWD/VolumeGraph.qml"
+    "$PWD/PlayerVolume.qml" "$PWD/VolumeGraph.qml" "$PWD/GlassColorPicker.qml"
 )
 ```
 
@@ -162,7 +175,7 @@ mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
   install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
     PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
-    PlayerVolume.qml VolumeGraph.qml "$plugin_dir/" &&
+    PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js "$plugin_dir/" &&
   install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
   omarchy plugin validate "$plugin_dir" &&
   omarchy-shell shell rescanPlugins
