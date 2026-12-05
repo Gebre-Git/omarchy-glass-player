@@ -15,8 +15,12 @@ Item {
   required property var selection
   required property bool panelOpen
   required property int transparency
+  required property int liquidness
+  required property bool liquidnessAvailable
   signal transparencyPreview(int value)
   signal transparencyCommitted()
+  signal liquidnessPreview(int value)
+  signal liquidnessCommitted()
   readonly property Item transportFocus: nowPlaying.transportFocus
   readonly property Item initialFocus: transportFocus ?? appearanceButton
 
@@ -56,7 +60,15 @@ Item {
       transparencySlider.forceActiveFocus()
       return true
     }
-    if (direction > 0 && !appearanceButton.activeFocus && !transparencySlider.activeFocus) {
+    if (direction < 0 && liquidnessSlider.activeFocus) {
+      transparencySlider.forceActiveFocus()
+      return true
+    }
+    if (direction > 0 && transparencySlider.activeFocus && liquidnessSlider.enabled) {
+      liquidnessSlider.forceActiveFocus()
+      return true
+    }
+    if (direction > 0 && !appearanceButton.activeFocus && !transparencySlider.activeFocus && !liquidnessSlider.activeFocus) {
       appearanceButton.forceActiveFocus()
       return true
     }
@@ -357,6 +369,55 @@ Item {
     }
   }
 
+  component AppearanceSlider: Slider {
+    id: control
+
+    signal preview(int value)
+    signal commit()
+
+    width: parent.width
+    implicitHeight: Style.space(30)
+    from: 0
+    to: 100
+    stepSize: 1
+    focusPolicy: Qt.StrongFocus
+    onMoved: {
+      preview(Math.round(value))
+      if (!pressed) commit()
+    }
+    onPressedChanged: {
+      if (!pressed && root.appearanceOpen) commit()
+    }
+
+    background: Rectangle {
+      x: control.leftPadding
+      y: control.topPadding + (control.availableHeight - height) / 2
+      width: control.availableWidth
+      height: Style.space(6)
+      radius: height / 2
+      color: "#7f7f7f"
+
+      Rectangle {
+        width: parent.width * control.position
+        x: control.mirrored ? parent.width - width : 0
+        height: parent.height
+        radius: parent.radius
+        color: root.foreground
+      }
+    }
+
+    handle: Rectangle {
+      width: Style.space(16)
+      height: width
+      radius: width / 2
+      x: control.leftPadding + (control.availableWidth - width) * control.visualPosition
+      y: control.topPadding + (control.availableHeight - height) / 2
+      color: root.foreground
+      border.width: control.activeFocus ? Style.space(2) : 0
+      border.color: "#242424"
+    }
+  }
+
   Column {
     id: appearance
     objectName: "appearanceSection"
@@ -375,52 +436,30 @@ Item {
       text: strings.t("appearance.transparencyValue").arg(I18n.formatNumber(root.transparency, 0))
     }
 
-    Slider {
+    AppearanceSlider {
       id: transparencySlider
       objectName: "transparencySlider"
-      width: parent.width
-      implicitHeight: Style.space(30)
-      from: 0
-      to: 100
-      stepSize: 1
       value: root.transparency
-      focusPolicy: Qt.StrongFocus
       Accessible.name: strings.t("appearance.transparency")
-      onMoved: {
-        root.transparencyPreview(Math.round(value))
-        if (!pressed) root.transparencyCommitted()
-      }
-      onPressedChanged: {
-        if (!pressed && root.appearanceOpen) root.transparencyCommitted()
-      }
+      onPreview: value => root.transparencyPreview(value)
+      onCommit: root.transparencyCommitted()
+    }
 
-      background: Rectangle {
-        x: transparencySlider.leftPadding
-        y: transparencySlider.topPadding + (transparencySlider.availableHeight - height) / 2
-        width: transparencySlider.availableWidth
-        height: Style.space(6)
-        radius: height / 2
-        color: "#7f7f7f"
+    DiagnosticText {
+      text: root.liquidnessAvailable
+        ? strings.t("appearance.liquidnessValue").arg(I18n.formatNumber(root.liquidness, 0))
+        : strings.t("appearance.liquidnessUnavailable")
+    }
 
-        Rectangle {
-          width: parent.width * transparencySlider.position
-          x: transparencySlider.mirrored ? parent.width - width : 0
-          height: parent.height
-          radius: parent.radius
-          color: root.foreground
-        }
-      }
-
-      handle: Rectangle {
-        width: Style.space(16)
-        height: width
-        radius: width / 2
-        x: transparencySlider.leftPadding + (transparencySlider.availableWidth - width) * transparencySlider.visualPosition
-        y: transparencySlider.topPadding + (transparencySlider.availableHeight - height) / 2
-        color: root.foreground
-        border.width: transparencySlider.activeFocus ? Style.space(2) : 0
-        border.color: "#242424"
-      }
+    AppearanceSlider {
+      id: liquidnessSlider
+      objectName: "liquidnessSlider"
+      enabled: root.liquidnessAvailable
+      opacity: enabled ? 1 : 0.45
+      value: root.liquidness
+      Accessible.name: strings.t("appearance.liquidness")
+      onPreview: value => root.liquidnessPreview(value)
+      onCommit: root.liquidnessCommitted()
     }
   }
 }

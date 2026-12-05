@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
@@ -19,14 +20,57 @@ Panel {
   readonly property int transparency: previewTransparency < 0 ? savedTransparency : previewTransparency
   signal transparencyCommitted(int value)
 
-  onOpenedChanged: if (!opened) previewTransparency = -1
+  readonly property string glassNamespace: "omarchy-glass-player-stage1"
+  property int liquidness: 50
+  property bool liquidnessAvailable: false
+  property int attemptedLiquidness: -1
+
+  function queueRefraction() {
+    if (opened && liquidness !== attemptedLiquidness && !refractionProcess.running && !refractionDelay.running)
+      refractionDelay.start()
+  }
+
+  onLiquidnessChanged: queueRefraction()
+  onOpenedChanged: {
+    if (opened) {
+      attemptedLiquidness = -1
+      queueRefraction()
+    } else {
+      refractionDelay.stop()
+      previewTransparency = -1
+    }
+  }
 
   manageIpc: false
+
+  // Keep at most one command in flight. When it completes, use the newest
+  // slider value instead of sending every intermediate pointer position.
+  Timer {
+    id: refractionDelay
+    interval: 40
+    onTriggered: {
+      refractionProcess.requested = root.liquidness
+      refractionProcess.command = ["hyprctl", "hyprglass", "layer-refraction",
+                                   root.glassNamespace, String(root.liquidness / 50)]
+      refractionProcess.running = true
+    }
+  }
+
+  Process {
+    id: refractionProcess
+    property int requested: -1
+    stdout: StdioCollector { id: reply }
+    onExited: function(exitCode) {
+      root.liquidnessAvailable = exitCode === 0 && reply.text.trim() === "ok"
+      root.attemptedLiquidness = requested
+      root.queueRefraction()
+    }
+  }
 
   KeyboardPanel {
     id: panel
 
-    WlrLayershell.namespace: "omarchy-glass-player-stage1"
+    WlrLayershell.namespace: root.glassNamespace
 
     // This Omarchy build parents the key catcher to the card's content holder.
     readonly property BorderSurface glassCard: keys.parent?.parent as BorderSurface
@@ -77,6 +121,9 @@ Panel {
         selection: root.selection
         panelOpen: root.opened
         transparency: root.transparency
+        liquidness: root.liquidness
+        liquidnessAvailable: root.liquidnessAvailable
+        onLiquidnessPreview: value => root.liquidness = value
         onTransparencyPreview: value => root.previewTransparency = value
         onTransparencyCommitted: {
           if (root.opened && root.previewTransparency >= 0)
