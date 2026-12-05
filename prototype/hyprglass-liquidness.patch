@@ -9,7 +9,7 @@ index a946c9d..68c79d0 100644
 +#include "GlassLayerSurface.hpp"
  #include "GlassSubsurfaceState.hpp"
  #include "ItemHints.hpp"
- 
+
  #include <algorithm>
  #include <array>
 +#include <charconv>
@@ -21,7 +21,7 @@ index a946c9d..68c79d0 100644
 @@ -557,6 +560,33 @@ void resetCounters() {
      s_stageNanoseconds.clear();
  }
- 
+
 +static std::string updateLayerRefraction(std::string_view args) {
 +    const auto split = args.find(' ');
 +    if (!g_pGlobalState || split == std::string_view::npos)
@@ -55,7 +55,7 @@ index a946c9d..68c79d0 100644
 @@ -583,7 +613,11 @@ void registerHyprCtlCommand(HANDLE handle) {
              if (rest == "status")
                  return formatStatus(format);
- 
+
 -            return "hyprglass: usage: hyprctl hyprglass <status|stats [reset]|items>  (add -j for JSON, e.g. hyprctl -j hyprglass status)\n";
 +            constexpr std::string_view REFRACTION = "layer-refraction ";
 +            if (rest.starts_with(REFRACTION))
@@ -72,13 +72,13 @@ index 79bbb9c..6764db5 100644
 @@ -622,6 +622,10 @@ void CGlassLayerSurface::compositeAndRestore(PHLMONITOR monitor, float alpha, EM
          .uvScale   = {transformBox.w / monitorWidth, transformBox.h / monitorHeight},
      };
- 
+
 +    const auto& refractionOverrides = g_pGlobalState->layerRefractionOverrides;
 +    if (const auto override = refractionOverrides.find(layerSurface->m_namespace); override != refractionOverrides.end())
 +        maskInfo.refractionOverride = override->second;
 +
      float contourThreshold = 0.0f; // mask_threshold as configured, the key of a contour field
- 
+
      switch (maskSource) {
 diff --git i/src/GlassLayerSurface.hpp w/src/GlassLayerSurface.hpp
 index d2c3793..e0d0a88 100644
@@ -86,18 +86,18 @@ index d2c3793..e0d0a88 100644
 +++ w/src/GlassLayerSurface.hpp
 @@ -33,6 +33,7 @@ class CGlassLayerSurface {
      void compositeAndRestore(PHLMONITOR monitor, float alpha, EMaskSource maskSource);
- 
+
      void damageIfMoved();
 +    void damageSampleRegion();
- 
+
      // Content below committed damage in our sample region — resample next frame
      void markBackgroundDirty();
 @@ -97,7 +98,6 @@ class CGlassLayerSurface {
      // GlassLayerPassElement.cpp).
      bool         m_redirectedThisFrame = false;
- 
+
 -    void damageSampleRegion();
- 
+
      // The cached sample came from the x-ray snapshot: switching x-ray on or off
      // must not reuse a sample of the other.
 diff --git i/src/GlassRenderer.cpp w/src/GlassRenderer.cpp
@@ -106,7 +106,7 @@ index 250cfa5..c9d8a0f 100644
 +++ w/src/GlassRenderer.cpp
 @@ -601,7 +601,9 @@ void applyGlassEffect(SP<Render::IFramebuffer> sampleFramebuffer, SP<Render::IFr
      glUniform1f(uniforms.lensMaxPx, lensDistortionValue * minDimensionPx * 0.006f);
- 
+
      // inf * 0 at a square lens corner would give NaN offsets
 -    const float refractionStrengthValue = resolvePresetFloat(resolveContext, &SPresetValues::refractionStrength, &SOverridableConfig::refractionStrength);
 +    const float refractionStrengthValue = mask && mask->refractionOverride >= 0.0f
@@ -125,7 +125,7 @@ index c4f098d..eca46cd 100644
      float    contourReachPx     = 0.0f; // where the field stops
 +    float    refractionOverride = -1.0f; // negative means use the preset
  };
- 
+
  // Affine map from source-framebuffer pixels into the sample framebuffer.
 diff --git i/src/Globals.hpp w/src/Globals.hpp
 index 10b2279..c42c891 100644

@@ -16,12 +16,15 @@ Panel {
   required property var selection
 
   required property int savedTransparency
+  required property int savedLiquidness
   property int previewTransparency: -1
   readonly property int transparency: previewTransparency < 0 ? savedTransparency : previewTransparency
   signal transparencyCommitted(int value)
 
   readonly property string glassNamespace: "omarchy-glass-player-stage1"
-  property int liquidness: 50
+  property int previewLiquidness: -1
+  readonly property int liquidness: previewLiquidness < 0 ? savedLiquidness : previewLiquidness
+  signal liquidnessCommitted(int value)
   property bool liquidnessAvailable: false
   property int attemptedLiquidness: -1
 
@@ -38,6 +41,7 @@ Panel {
     } else {
       refractionDelay.stop()
       previewTransparency = -1
+      previewLiquidness = -1
     }
   }
 
@@ -123,14 +127,23 @@ Panel {
         transparency: root.transparency
         liquidness: root.liquidness
         liquidnessAvailable: root.liquidnessAvailable
-        onLiquidnessPreview: value => root.liquidness = value
+        onLiquidnessPreview: value => root.previewLiquidness = value
+        onLiquidnessCommitted: {
+          if (root.opened && root.liquidnessAvailable && root.previewLiquidness >= 0)
+            root.liquidnessCommitted(root.previewLiquidness)
+          root.previewLiquidness = -1
+        }
         onTransparencyPreview: value => root.previewTransparency = value
         onTransparencyCommitted: {
           if (root.opened && root.previewTransparency >= 0)
             root.transparencyCommitted(root.previewTransparency)
           root.previewTransparency = -1
         }
-        onAppearanceOpenChanged: if (!appearanceOpen) root.previewTransparency = -1
+        onAppearanceOpenChanged: {
+          if (appearanceOpen) return
+          root.previewTransparency = -1
+          root.previewLiquidness = -1
+        }
         foreground: "#f5f5f5"
       }
     }
