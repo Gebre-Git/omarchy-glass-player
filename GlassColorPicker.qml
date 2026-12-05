@@ -92,7 +92,7 @@ Column {
       id: emerald
       objectName: "glassColorEmerald"
       text: strings.t("appearance.emerald")
-      sampleColor: "#34d399"
+      sampleColor: Colors.hue("emerald")
       checked: root.choice === "emerald"
       onClicked: root.chosen("emerald")
     }

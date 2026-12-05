@@ -17,7 +17,8 @@ Item {
   required property int transparency
   required property int liquidness
   required property bool liquidnessAvailable
-  property string glassColorChoice: "neutral"
+  required property string glassColorChoice
+  signal glassColorChosen(string choice)
   signal transparencyPreview(int value)
   signal transparencyCommitted()
   signal liquidnessPreview(int value)
@@ -460,7 +461,7 @@ Item {
       width: parent.width
       choice: root.glassColorChoice
       foreground: root.foreground
-      onChosen: choice => root.glassColorChoice = choice
+      onChosen: choice => root.glassColorChosen(choice)
     }
   }
 }

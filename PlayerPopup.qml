@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
 import "." as Plugin
+import "GlassColors.js" as Colors
 
 Panel {
   id: root
@@ -20,6 +21,9 @@ Panel {
   property int previewTransparency: -1
   readonly property int transparency: previewTransparency < 0 ? savedTransparency : previewTransparency
   signal transparencyCommitted(int value)
+
+  property string glassColorChoice: "neutral"
+  readonly property color glassHue: Colors.hue(glassColorChoice)
 
   readonly property string glassNamespace: "omarchy-glass-player-stage1"
   property int previewLiquidness: -1
@@ -84,8 +88,14 @@ Panel {
     property Binding glassFill: Binding {
       target: panel.glassCard
       property: "color"
-      // Even the clearest fill must stay above Hyprglass's 0.07 contour threshold.
-      value: Qt.rgba(0, 0, 0, 0.08 + (100 - root.transparency) * 0.004)
+      value: {
+        // Preserve the Stage 3 alpha and the native contour. Use a fixed
+        // premultiplied tint so changing transparency does not change its dose.
+        const alpha = 0.08 + (100 - root.transparency) * 0.004
+        const hue = root.glassHue
+        const tint = 0.07 * hue.a / alpha
+        return Qt.rgba(hue.r * tint, hue.g * tint, hue.b * tint, alpha)
+      }
     }
 
     property Binding glassRounding: Binding {
@@ -127,6 +137,8 @@ Panel {
         transparency: root.transparency
         liquidness: root.liquidness
         liquidnessAvailable: root.liquidnessAvailable
+        glassColorChoice: root.glassColorChoice
+        onGlassColorChosen: choice => root.glassColorChoice = choice
         onLiquidnessPreview: value => root.previewLiquidness = value
         onLiquidnessCommitted: {
           if (root.opened && root.liquidnessAvailable && root.previewLiquidness >= 0)
