@@ -14,6 +14,7 @@ Column {
   required property string sourceName
   required property color foreground
   required property color glassHue
+  required property int colorIntensity
 
   readonly property bool transportPlaying: player?.isPlaying ?? false
   readonly property bool canPlay: player?.canPlay ?? false
@@ -137,7 +138,8 @@ Column {
       color: {
         const hue = root.glassHue
         const base = Style.selectedFillFor(root.foreground, Commons.Color.accent)
-        return Qt.tint(base, Qt.rgba(hue.r, hue.g, hue.b, 0.22 * hue.a))
+        const tint = 0.44 * root.colorIntensity / 100 * hue.a
+        return Qt.tint(base, Qt.rgba(hue.r, hue.g, hue.b, tint))
       }
 
       TrackText {

@@ -19,6 +19,9 @@ Item {
   required property bool liquidnessAvailable
   required property color glassHue
   required property string glassColorChoice
+  required property int colorIntensity
+  signal colorIntensityPreview(int value)
+  signal colorIntensityCommitted()
   signal glassColorChosen(string choice)
   signal transparencyPreview(int value)
   signal transparencyCommitted()
@@ -59,7 +62,7 @@ Item {
     if (appearanceOpen) {
       items.push(transparencySlider)
       if (liquidnessSlider.enabled) items.push(liquidnessSlider)
-      items.push(...colorPicker.focusItems)
+      items.push(...colorPicker.focusItems, colorIntensitySlider)
     }
     const current = items.findIndex(item => item.activeFocus)
     if (current === 0 && direction < 0 && transportFocus) {
@@ -166,6 +169,7 @@ Item {
       sourceName: player ? root.playerName(player) : ""
       foreground: root.foreground
       glassHue: root.glassHue
+      colorIntensity: root.colorIntensity
     }
   }
 
@@ -464,6 +468,19 @@ Item {
       choice: root.glassColorChoice
       foreground: root.foreground
       onChosen: choice => root.glassColorChosen(choice)
+    }
+
+    DiagnosticText {
+      text: strings.t("appearance.colorIntensityValue").arg(I18n.formatNumber(root.colorIntensity, 0))
+    }
+
+    AppearanceSlider {
+      id: colorIntensitySlider
+      objectName: "colorIntensitySlider"
+      value: root.colorIntensity
+      Accessible.name: strings.t("appearance.colorIntensity")
+      onPreview: value => root.colorIntensityPreview(value)
+      onCommit: root.colorIntensityCommitted()
     }
   }
 }

@@ -25,6 +25,10 @@ Panel {
   required property string glassColorChoice
   signal glassColorChosen(string choice)
   readonly property color glassHue: Colors.hue(glassColorChoice)
+  required property int savedColorIntensity
+  property int previewColorIntensity: -1
+  readonly property int colorIntensity: previewColorIntensity < 0 ? savedColorIntensity : previewColorIntensity
+  signal colorIntensityCommitted(int value)
 
   readonly property string glassNamespace: "omarchy-glass-player-stage1"
   property int previewLiquidness: -1
@@ -47,6 +51,7 @@ Panel {
       refractionDelay.stop()
       previewTransparency = -1
       previewLiquidness = -1
+      previewColorIntensity = -1
     }
   }
 
@@ -90,11 +95,12 @@ Panel {
       target: panel.glassCard
       property: "color"
       value: {
-        // Preserve the Stage 3 alpha and the native contour. Use a fixed
-        // premultiplied tint so changing transparency does not change its dose.
-        const alpha = 0.08 + (100 - root.transparency) * 0.004
+        const minimumAlpha = 0.08
+        const alpha = minimumAlpha + (100 - root.transparency) * 0.004
         const hue = root.glassHue
-        const tint = 0.07 * hue.a / alpha
+        const peakChannel = Math.max(hue.r, hue.g, hue.b)
+        const amount = Colors.glassTintAmount(root.colorIntensity, peakChannel, minimumAlpha)
+        const tint = amount * hue.a / alpha
         return Qt.rgba(hue.r * tint, hue.g * tint, hue.b * tint, alpha)
       }
     }
@@ -140,6 +146,13 @@ Panel {
         liquidnessAvailable: root.liquidnessAvailable
         glassColorChoice: root.glassColorChoice
         glassHue: root.glassHue
+        colorIntensity: root.colorIntensity
+        onColorIntensityPreview: value => root.previewColorIntensity = value
+        onColorIntensityCommitted: {
+          if (root.opened && root.previewColorIntensity >= 0)
+            root.colorIntensityCommitted(root.previewColorIntensity)
+          root.previewColorIntensity = -1
+        }
         onGlassColorChosen: choice => root.glassColorChosen(choice)
         onLiquidnessPreview: value => root.previewLiquidness = value
         onLiquidnessCommitted: {
@@ -157,6 +170,7 @@ Panel {
           if (appearanceOpen) return
           root.previewTransparency = -1
           root.previewLiquidness = -1
+          root.previewColorIntensity = -1
         }
         foreground: "#f5f5f5"
       }

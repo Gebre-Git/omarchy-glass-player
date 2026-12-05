@@ -24,7 +24,12 @@ release, separately from Transparency.
 **Glass color** defaults to Neutral. Choose Emerald or enter six RGB hex
 digits, with an optional leading `#`, and press Enter or **Apply color**.
 An invalid entry leaves the current color active. A valid choice saves
-immediately and adds a subtle hue to the card and the area around the artwork.
+immediately and adds a hue to the card and the area around the artwork.
+
+**Color Intensity** starts at **50%**, which matches the Stage 5 tint. Drag to
+preview the glass and artwork surround and release to save the strength.
+At 0% an Emerald or custom choice looks neutral, while Neutral stays neutral
+at every setting. Switching swatches keeps the saved intensity.
 
 Compare Neutral and Emerald over a bright page and a dark terminal. The
 cover, title, and seek controls should stay sharp and readable. Move a
@@ -36,6 +41,13 @@ dark Foot terminal and returned after restarting the shell. The sampled
 cover pixels matched Neutral, the moving edge still bent with Emerald, and
 Transparency and Liquidness kept their saved values. Invalid hex left the
 active custom color in place.
+
+With Emerald selected and Transparency fixed at 100%, the live Chromium and
+Foot comparisons showed a stronger tint at 50% and 100% than at 0%. The title
+and seek thumb stayed readable, sampled cover pixels matched across the
+three values, and changing swatches preserved 100% intensity. The 0% preview
+matched Neutral while the pointer was held. The saved 100% setting and its
+rendered tint returned after a shell restart.
 
 Run the focused color checks with `node --test tests/glass-colors.mjs`.
 
