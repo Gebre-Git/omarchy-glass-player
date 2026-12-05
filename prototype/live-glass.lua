@@ -2,7 +2,8 @@
 local glass = assert(hl.plugin.hyprglass, "Hyprglass must be loaded first")
 
 glass.preset("glass-player-stage1", {
-    blur_strength = 0,
+    blur_strength = 0.70,
+    blur_iterations = 2,
     lens_distortion = 0,
     refraction_spread = 0,
     refraction_strength = 1.0,
@@ -11,13 +12,14 @@ glass.preset("glass-player-stage1", {
     chromatic_aberration = 0.25,
     fresnel_strength = 0.15,
     specular_strength = 0.10,
-    brightness = 1,
+    brightness = 0.86,
     contrast = 1,
     saturation = 1,
     vibrancy = 0,
-    adaptive_dim = 0,
-    adaptive_boost = 0,
-    tint_color = 0x00000000,
+    -- Dim bright backgrounds while retaining detail behind the rim.
+    adaptive_dim = 0.42,
+    adaptive_boost = 0.05,
+    tint_color = 0x24242433,
 })
 glass.layer("omarchy-glass-player-stage1", {
     preset = "glass-player-stage1",

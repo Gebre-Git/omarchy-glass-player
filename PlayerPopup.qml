@@ -24,6 +24,8 @@ Panel {
     // This Omarchy build parents the key catcher to the card's content holder.
     readonly property BorderSurface glassCard: keys.parent?.parent as BorderSurface
 
+    // Hyprglass traces this fill and composites the blurred, tinted
+    // backdrop behind the card's sharp QML content.
     property Binding glassFill: Binding {
       target: panel.glassCard
       property: "color"
@@ -36,10 +38,7 @@ Panel {
       value: Style.space(22)
     }
 
-    readonly property int backingInset: Style.space(22)
-    readonly property int backingPadding: Style.space(12)
-
-    padding: backingInset + backingPadding
+    padding: Style.space(34)
     anchorItem: root.anchorItem
     owner: root.hostWidget
     bar: root.bar
@@ -58,14 +57,6 @@ Panel {
       onTabRequested: function(direction) {
         const hostBar = root.bar as PluginBarApi
         if (hostBar) hostBar.switchPanelFrom(root.hostWidget, direction)
-      }
-
-      // Leave the outer band clear for Hyprglass to refract the live desktop.
-      Rectangle {
-        anchors.fill: parent
-        anchors.margins: -panel.backingPadding
-        radius: Style.space(12)
-        color: "#e8171717"
       }
 
       Plugin.PlayerSessions {

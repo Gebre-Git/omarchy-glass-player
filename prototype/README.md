@@ -1,12 +1,14 @@
-# Stage 1 live glass probe
+# Live glass popup
 
 This probe uses Hyprglass in the compositor to sample the already rendered
 desktop behind the actual player popup. Only the
 `omarchy-glass-player-stage1` layer is selected. The rounded card uses a
-lightly tinted transparent fill for the contour mask. The preset keeps the
-center undistorted and sets blur to zero so the rim displacement is visible.
+single translucent fill for the contour mask. Hyprglass applies live backdrop
+blur, neutral tint, and rim refraction within that contour. The shell draws
+the artwork, text, and controls over the glass.
 
-Verified with Omarchy 4.5.0-3, Quickshell 0.3.2, and Hyprland 0.56.2. The native
+The original zero-blur probe ran on Omarchy 4.5.0-3, Quickshell 0.3.2, and
+Hyprland 0.56.2. The native
 renderer was built from the Hyprglass
 [0.56 source at 7fc3280](https://github.com/hyprnux/hyprglass/tree/7fc328064c63d9fbaaac8d8204eadf85dcdeae19).
 It checked its installed ABI match before rendering. The track and elapsed
@@ -22,11 +24,10 @@ popup.
 3. Look for the edge to kink inside the rim and move with the window. Compare
    it with the center, where the line stays aligned.
 
-I moved a black-and-white test window 80 logical pixels behind the open popup.
-At one sampled row, the shader moved the stripe boundary 6 capture pixels,
-then the bent boundary followed the window. At a row below the rim the
-boundary was unchanged when the shader was toggled. Hyprglass counted
-contour draws and zero blur passes. These were still captures.
+With blur enabled, Hyprglass recorded both blur passes and contour rebuilds
+while a light-dark test edge moved behind the popup. At one row near the rim,
+temporarily disabling refraction moved the edge by 6 capture pixels. Restoring
+refraction brought it back to the same position.
 
 ## Reproduce locally
 
