@@ -54,6 +54,31 @@ hyprctl configerrors
 omarchy restart shell
 ```
 
+## Appearance verification
+
+On the installed popup with Chromium active, clicking the gear and dragging
+Transparency from 92% to 27% produced zero MPRIS Volume writes. The Chromium
+volume, PipeWire playback stream, and default output readings stayed the same.
+The lower value previewed while the pointer was held. The shell's saved value
+changed on release.
+
+After restarting the shell, the slider picked up from 27%. The Right key moved
+it to 28%. Tab and Enter could open Appearance from the transport row.
+Escape from the slider folded Appearance back into the player, and a second
+Escape dismissed the popup. At 100%, the live backdrop still blurred and
+the moving test edge still bent at the rim.
+
+To repeat the write check, run this while clicking the gear and dragging
+Transparency. No matching method calls should appear:
+
+```bash
+dbus-monitor --session "type='method_call',interface='org.freedesktop.DBus.Properties',member='Set',path='/org/mpris/MediaPlayer2',arg0='org.mpris.MediaPlayer2.Player',arg1='Volume'"
+```
+
+Compare the player's MPRIS Volume and the PipeWire stream and output volumes
+before and after the adjustment. Restart the shell and reopen Appearance to
+check the saved percentage.
+
 ## Restore
 
 Run from any directory to restore the Step 7 popup, remove the probe's config
