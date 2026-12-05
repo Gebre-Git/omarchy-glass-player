@@ -14,6 +14,8 @@ Item {
   required property color foreground
   required property var selection
   required property bool panelOpen
+  required property int transparency
+  signal transparencyPreview(int value)
   readonly property Item transportFocus: nowPlaying.transportFocus
   readonly property Item initialFocus: transportFocus ?? appearanceButton
 
@@ -45,7 +47,15 @@ Item {
   }
 
   function navigateAppearance(direction: int): bool {
-    if (direction > 0 && !appearanceButton.activeFocus) {
+    if (appearanceOpen && direction < 0 && transparencySlider.activeFocus) {
+      appearanceButton.forceActiveFocus()
+      return true
+    }
+    if (appearanceOpen && direction > 0 && appearanceButton.activeFocus) {
+      transparencySlider.forceActiveFocus()
+      return true
+    }
+    if (direction > 0 && !appearanceButton.activeFocus && !transparencySlider.activeFocus) {
       appearanceButton.forceActiveFocus()
       return true
     }
@@ -358,6 +368,52 @@ Item {
       text: strings.t("appearance.heading")
       font.bold: true
       Accessible.role: Accessible.Heading
+    }
+
+    DiagnosticText {
+      text: strings.t("appearance.transparencyValue").arg(I18n.formatNumber(root.transparency, 0))
+    }
+
+    Slider {
+      id: transparencySlider
+      objectName: "transparencySlider"
+      width: parent.width
+      implicitHeight: Style.space(30)
+      from: 0
+      to: 100
+      stepSize: 1
+      value: root.transparency
+      focusPolicy: Qt.StrongFocus
+      Accessible.name: strings.t("appearance.transparency")
+      onMoved: root.transparencyPreview(Math.round(value))
+
+      background: Rectangle {
+        x: transparencySlider.leftPadding
+        y: transparencySlider.topPadding + (transparencySlider.availableHeight - height) / 2
+        width: transparencySlider.availableWidth
+        height: Style.space(6)
+        radius: height / 2
+        color: "#7f7f7f"
+
+        Rectangle {
+          width: parent.width * transparencySlider.position
+          x: transparencySlider.mirrored ? parent.width - width : 0
+          height: parent.height
+          radius: parent.radius
+          color: root.foreground
+        }
+      }
+
+      handle: Rectangle {
+        width: Style.space(16)
+        height: width
+        radius: width / 2
+        x: transparencySlider.leftPadding + (transparencySlider.availableWidth - width) * transparencySlider.visualPosition
+        y: transparencySlider.topPadding + (transparencySlider.availableHeight - height) / 2
+        color: root.foreground
+        border.width: transparencySlider.activeFocus ? Style.space(2) : 0
+        border.color: "#242424"
+      }
     }
   }
 }

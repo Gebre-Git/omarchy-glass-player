@@ -14,6 +14,8 @@ Panel {
   // Pass the widget's selection instance across that boundary.
   required property var selection
 
+  property int transparency: 90
+
   manageIpc: false
 
   KeyboardPanel {
@@ -29,7 +31,8 @@ Panel {
     property Binding glassFill: Binding {
       target: panel.glassCard
       property: "color"
-      value: Qt.rgba(0, 0, 0, 0.12)
+      // Even the clearest fill must stay above Hyprglass's 0.07 contour threshold.
+      value: Qt.rgba(0, 0, 0, 0.08 + (100 - root.transparency) * 0.004)
     }
 
     property Binding glassRounding: Binding {
@@ -68,6 +71,8 @@ Panel {
         anchors.fill: parent
         selection: root.selection
         panelOpen: root.opened
+        transparency: root.transparency
+        onTransparencyPreview: value => root.transparency = value
         foreground: "#f5f5f5"
       }
     }
