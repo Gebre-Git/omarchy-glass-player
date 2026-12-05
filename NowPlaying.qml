@@ -13,6 +13,7 @@ Column {
   required property bool active
   required property string sourceName
   required property color foreground
+  required property color glassHue
 
   readonly property bool transportPlaying: player?.isPlaying ?? false
   readonly property bool canPlay: player?.canPlay ?? false
@@ -133,7 +134,11 @@ Column {
       radius: Style.space(8)
       visible: !!root.player
       clip: true
-      color: Style.selectedFillFor(root.foreground, Commons.Color.accent)
+      color: {
+        const hue = root.glassHue
+        const base = Style.selectedFillFor(root.foreground, Commons.Color.accent)
+        return Qt.tint(base, Qt.rgba(hue.r, hue.g, hue.b, 0.22 * hue.a))
+      }
 
       TrackText {
         anchors.centerIn: parent
@@ -153,6 +158,7 @@ Column {
           required property var modelData
 
           anchors.fill: parent
+          anchors.margins: Style.space(3)
           source: modelData.url
           visible: status === Image.Ready && !!root.player && modelData.player === root.player
                    && modelData.track === root.player.uniqueId && modelData.url === root.artworkUrl
