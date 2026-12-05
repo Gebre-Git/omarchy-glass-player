@@ -9,6 +9,7 @@ Item {
   property bool open
   property bool centerOnBar
   property Item focusTarget
+  property int padding
   property int contentWidth
   property int contentHeight
 
@@ -21,5 +22,5 @@ Item {
   MouseArea { anchors.fill: parent }
 
   function fittedContentWidth(value) { return value }
-  function fittedContentHeight(value, cap) { return Math.min(value, cap) }
+  function fittedContentHeight(value, cap) { return cap > 0 ? Math.min(value, cap) : value }
 }

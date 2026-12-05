@@ -36,6 +36,10 @@ Panel {
       value: Style.space(22)
     }
 
+    readonly property int backingInset: Style.space(22)
+    readonly property int backingPadding: Style.space(12)
+
+    padding: backingInset + backingPadding
     anchorItem: root.anchorItem
     owner: root.hostWidget
     bar: root.bar
@@ -43,26 +47,34 @@ Panel {
     centerOnBar: false
     focusTarget: sessions.transportFocus ?? keys
     contentWidth: fittedContentWidth(Style.space(540))
-    contentHeight: fittedContentHeight(sessions.implicitHeight, Style.space(440))
+    contentHeight: fittedContentHeight(sessions.implicitHeight)
 
     PanelKeyCatcher {
       id: keys
 
       anchors.fill: parent
+      Accessible.name: root.title
       onCloseRequested: root.close()
       onTabRequested: function(direction) {
         const hostBar = root.bar as PluginBarApi
         if (hostBar) hostBar.switchPanelFrom(root.hostWidget, direction)
       }
 
+      // Leave the outer band clear for Hyprglass to refract the live desktop.
+      Rectangle {
+        anchors.fill: parent
+        anchors.margins: -panel.backingPadding
+        radius: Style.space(12)
+        color: "#e8171717"
+      }
+
       Plugin.PlayerSessions {
         id: sessions
 
         anchors.fill: parent
-        title: root.title
         selection: root.selection
         panelOpen: root.opened
-        foreground: root.barForeground
+        foreground: "#f5f5f5"
       }
     }
   }

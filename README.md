@@ -94,7 +94,7 @@ source only read volume.
   player that's already playing. Tracking continues while the popup is closed.
   The selected player keeps its selection when paused. Changes to track
   metadata, artwork, position, and volume leave the selection alone.
-- Click a row to pin that exact D-Bus session. The popup shows either
+- Open **Sources** and click a row to pin that exact D-Bus session. The popup shows either
   “Auto follows …” or “Pinned …” and marks the chosen row. Click **Auto** to
   return to the choice kept up to date in the background. Selection only changes
   what the plugin follows.

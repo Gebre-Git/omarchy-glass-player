@@ -107,7 +107,7 @@ Column {
   }
 
   component TrackText: Text {
-    width: root.width
+    width: parent.width
     textFormat: Text.PlainText
     color: root.foreground
     font.family: Style.fontFamily
@@ -115,75 +115,89 @@ Column {
     elide: Text.ElideRight
   }
 
-  Rectangle {
-    id: banner
-
-    objectName: "nowPlayingArtwork"
-    property Image currentImage: null
-    readonly property bool ready: currentImage?.visible ?? false
+  Row {
+    id: hero
 
     width: root.width
-    height: Style.space(112)
-    visible: !!root.player
-    clip: true
-    color: Style.selectedFillFor(root.foreground, Commons.Color.accent)
+    spacing: root.player ? Style.space(14) : 0
 
-    TrackText {
-      anchors.centerIn: parent
-      horizontalAlignment: Text.AlignHCenter
-      visible: !banner.ready
-      text: strings.t("nowPlaying.noArtwork")
-    }
+    Rectangle {
+      id: banner
 
-    Repeater {
-      // Each request belongs to a player and track, even if the new track
-      // publishes the same file URL. Old delegates cannot paint new tracks.
-      model: root.artworkUrl ? [{
-        player: root.player, track: root.player.uniqueId, url: root.artworkUrl
-      }] : []
+      objectName: "nowPlayingArtwork"
+      property Image currentImage: null
+      readonly property bool ready: currentImage?.visible ?? false
 
-      delegate: Image {
-        required property var modelData
+      width: Style.space(88)
+      height: width
+      radius: Style.space(8)
+      visible: !!root.player
+      clip: true
+      color: Style.selectedFillFor(root.foreground, Commons.Color.accent)
 
-        anchors.fill: parent
-        source: modelData.url
-        visible: status === Image.Ready && !!root.player && modelData.player === root.player
-                 && modelData.track === root.player.uniqueId && modelData.url === root.artworkUrl
-        asynchronous: true
-        retainWhileLoading: false
-        cache: false
-        fillMode: Image.PreserveAspectFit
-        sourceSize: Qt.size(width * 2, height * 2)
+      TrackText {
+        anchors.centerIn: parent
+        horizontalAlignment: Text.AlignHCenter
+        visible: !banner.ready
+        text: strings.t("nowPlaying.noArtwork")
       }
 
-      onItemAdded: function(index, item) { banner.currentImage = item as Image }
-      onItemRemoved: function(index, item) {
-        if (banner.currentImage === item) banner.currentImage = null
+      Repeater {
+        // Each request belongs to a player and track, even if the new track
+        // publishes the same file URL. Old delegates cannot paint new tracks.
+        model: root.artworkUrl ? [{
+          player: root.player, track: root.player.uniqueId, url: root.artworkUrl
+        }] : []
+
+        delegate: Image {
+          required property var modelData
+
+          anchors.fill: parent
+          source: modelData.url
+          visible: status === Image.Ready && !!root.player && modelData.player === root.player
+                   && modelData.track === root.player.uniqueId && modelData.url === root.artworkUrl
+          asynchronous: true
+          retainWhileLoading: false
+          cache: false
+          fillMode: Image.PreserveAspectFit
+          sourceSize: Qt.size(width * 2, height * 2)
+        }
+
+        onItemAdded: function(index, item) { banner.currentImage = item as Image }
+        onItemRemoved: function(index, item) {
+          if (banner.currentImage === item) banner.currentImage = null
+        }
       }
     }
-  }
 
-  TrackText {
-    objectName: "nowPlayingTitle"
-    text: root.player
-      ? root.player.trackTitle.trim() || strings.t("nowPlaying.unknownTitle")
-      : strings.t("nowPlaying.noPlayer")
-    font.pixelSize: Style.fontBaseSize + Style.space(3)
-    font.bold: true
-    wrapMode: Text.Wrap
-    maximumLineCount: 2
-  }
+    Column {
+      anchors.verticalCenter: parent.verticalCenter
+      width: Math.max(0, hero.width - (root.player ? banner.width + hero.spacing : 0))
+      spacing: Style.space(3)
 
-  TrackText {
-    objectName: "nowPlayingArtist"
-    visible: root.artistName !== ""
-    text: root.artistName
-  }
+      TrackText {
+        objectName: "nowPlayingTitle"
+        text: root.player
+          ? root.player.trackTitle.trim() || strings.t("nowPlaying.unknownTitle")
+          : strings.t("nowPlaying.noPlayer")
+        font.pixelSize: Style.fontBaseSize + Style.space(3)
+        font.bold: true
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
+      }
 
-  TrackText {
-    objectName: "nowPlayingSource"
-    visible: !!root.player
-    text: root.sourceName
+      TrackText {
+        objectName: "nowPlayingArtist"
+        visible: root.artistName !== ""
+        text: root.artistName
+      }
+
+      TrackText {
+        objectName: "nowPlayingSource"
+        visible: !!root.player
+        text: root.sourceName
+      }
+    }
   }
 
   TrackText {

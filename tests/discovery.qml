@@ -173,7 +173,7 @@ ShellRoot {
         selectedId: widget.selection.selectedId
       }
       for (const row of rows) {
-        if (row.objectName === "emptyState" && row.visible) {
+        if (row.objectName === "emptyState" && widget.opened && !widget.selection.selectedId) {
           result.empty = row.text
         } else if (row.objectName.startsWith("org.mpris.MediaPlayer2.")) {
           const details = { selected: row.selected }
