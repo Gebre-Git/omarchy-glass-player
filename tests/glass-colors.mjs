@@ -29,3 +29,14 @@ test("restore the saved choice and fall back to Neutral for unknown values", () 
         assert.equal(colors.savedChoice(settings.glassColor), expected);
     }
 });
+
+test("glass tint rises from zero, matches Stage 5 at 50%, and fits the clear card", () => {
+    const minimumAlpha = 0.08;
+    for (const peak of [0, 0.2, 211 / 255, 1]) {
+        const amounts = [0, 25, 50, 75, 100].map(value => colors.glassTintAmount(value, peak, minimumAlpha));
+        assert.equal(amounts[0], 0);
+        assert.equal(amounts[2], 0.07);
+        assert.ok(amounts.every((amount, i) => i === 0 || amount > amounts[i - 1]));
+        assert.ok(amounts[4] * peak <= minimumAlpha);
+    }
+});

@@ -43,6 +43,8 @@
   "appearance.customHex": "Custom color hex code",
   "appearance.applyColor": "Apply color",
   "appearance.invalidHex": "Enter six hex digits, such as #34D399.",
+  "appearance.colorIntensity": "Color Intensity",
+  "appearance.colorIntensityValue": "Color Intensity · %1%",
   "volume.label": "Player volume",
   "volume.percent": "%1 · %2%",
   "volume.native": "Volume reported by the selected player",

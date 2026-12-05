@@ -25,6 +25,7 @@ Panel {
   required property string glassColorChoice
   signal glassColorChosen(string choice)
   readonly property color glassHue: Colors.hue(glassColorChoice)
+  property int colorIntensity: 50
 
   readonly property string glassNamespace: "omarchy-glass-player-stage1"
   property int previewLiquidness: -1
@@ -90,11 +91,12 @@ Panel {
       target: panel.glassCard
       property: "color"
       value: {
-        // Preserve the Stage 3 alpha and the native contour. Use a fixed
-        // premultiplied tint so changing transparency does not change its dose.
-        const alpha = 0.08 + (100 - root.transparency) * 0.004
+        const minimumAlpha = 0.08
+        const alpha = minimumAlpha + (100 - root.transparency) * 0.004
         const hue = root.glassHue
-        const tint = 0.07 * hue.a / alpha
+        const peakChannel = Math.max(hue.r, hue.g, hue.b)
+        const amount = Colors.glassTintAmount(root.colorIntensity, peakChannel, minimumAlpha)
+        const tint = amount * hue.a / alpha
         return Qt.rgba(hue.r * tint, hue.g * tint, hue.b * tint, alpha)
       }
     }
@@ -140,6 +142,8 @@ Panel {
         liquidnessAvailable: root.liquidnessAvailable
         glassColorChoice: root.glassColorChoice
         glassHue: root.glassHue
+        colorIntensity: root.colorIntensity
+        onColorIntensityPreview: value => root.colorIntensity = value
         onGlassColorChosen: choice => root.glassColorChosen(choice)
         onLiquidnessPreview: value => root.previewLiquidness = value
         onLiquidnessCommitted: {
