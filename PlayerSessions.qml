@@ -14,7 +14,16 @@ Item {
   required property color foreground
   required property var selection
   required property bool panelOpen
+  required property int transparency
+  required property int liquidness
+  required property bool liquidnessAvailable
+  signal transparencyPreview(int value)
+  signal transparencyCommitted()
+  signal liquidnessPreview(int value)
+  signal liquidnessCommitted()
   readonly property Item transportFocus: nowPlaying.transportFocus
+  readonly property Item initialFocus: transportFocus ?? appearanceButton
+
   readonly property MprisPlayer selectedPlayer: selection.selectedPlayer
 
   objectName: "playerSessions"
@@ -22,12 +31,53 @@ Item {
   readonly property int chooserHeight: chooserOpen
     ? Style.space(8) + autoMode.height + Math.min(rows.implicitHeight, Style.space(134)) : 0
   property bool chooserOpen: false
+  property bool appearanceOpen: false
 
   implicitHeight: header.implicitHeight
     + (chooserOpen ? chooserHeight + sectionSpacing : 0)
-    + (playerVolume.visible ? playerVolume.implicitHeight + sectionSpacing : 0)
+    + footer.implicitHeight + sectionSpacing
+    + (appearanceOpen ? appearance.implicitHeight + sectionSpacing : 0)
 
-  onPanelOpenChanged: if (!panelOpen) chooserOpen = false
+  onPanelOpenChanged: {
+    if (panelOpen) return
+    chooserOpen = false
+    appearanceOpen = false
+  }
+
+  function closeAppearance(): bool {
+    if (!appearanceOpen) return false
+    appearanceOpen = false
+    appearanceButton.forceActiveFocus()
+    return true
+  }
+
+  function navigateAppearance(direction: int): bool {
+    if (appearanceOpen && direction < 0 && transparencySlider.activeFocus) {
+      appearanceButton.forceActiveFocus()
+      return true
+    }
+    if (appearanceOpen && direction > 0 && appearanceButton.activeFocus) {
+      transparencySlider.forceActiveFocus()
+      return true
+    }
+    if (direction < 0 && liquidnessSlider.activeFocus) {
+      transparencySlider.forceActiveFocus()
+      return true
+    }
+    if (direction > 0 && transparencySlider.activeFocus && liquidnessSlider.enabled) {
+      liquidnessSlider.forceActiveFocus()
+      return true
+    }
+    if (direction > 0 && !appearanceButton.activeFocus && !transparencySlider.activeFocus && !liquidnessSlider.activeFocus) {
+      appearanceButton.forceActiveFocus()
+      return true
+    }
+    if (direction < 0 && appearanceButton.activeFocus && transportFocus) {
+      transportFocus.forceActiveFocus()
+      return true
+    }
+    return false
+  }
 
   function dismissChooser() {
     chooserOpen = false
@@ -105,7 +155,10 @@ Item {
         bordered: true
         focusable: true
         selected: root.chooserOpen
-        onClicked: root.chooserOpen = !root.chooserOpen
+        onClicked: {
+          root.chooserOpen = !root.chooserOpen
+          if (root.chooserOpen) root.appearanceOpen = false
+        }
       }
     }
 
@@ -142,8 +195,8 @@ Item {
     visible: root.chooserOpen
     anchors.top: autoMode.bottom
     anchors.topMargin: Style.space(8)
-    anchors.bottom: playerVolume.visible ? playerVolume.top : parent.bottom
-    anchors.bottomMargin: playerVolume.visible ? root.sectionSpacing : 0
+    anchors.bottom: footer.top
+    anchors.bottomMargin: root.sectionSpacing
     width: root.width
     contentWidth: width
     contentHeight: rows.implicitHeight
@@ -274,12 +327,139 @@ Item {
       }
     }
   }
-  Plugin.PlayerVolume {
-    id: playerVolume
+  Item {
+    id: footer
+
+    anchors.bottom: appearance.visible ? appearance.top : parent.bottom
+    anchors.bottomMargin: appearance.visible ? root.sectionSpacing : 0
+    width: root.width
+    implicitHeight: Math.max(appearanceButton.height, playerVolume.visible ? playerVolume.implicitHeight : 0)
+
+    Plugin.PlayerVolume {
+      id: playerVolume
+      anchors.left: parent.left
+      anchors.right: appearanceButton.left
+      anchors.rightMargin: root.sectionSpacing
+      anchors.verticalCenter: parent.verticalCenter
+      player: root.selectedPlayer
+      panelOpen: root.panelOpen
+      foreground: root.foreground
+    }
+
+    Ui.Button {
+      id: appearanceButton
+      objectName: "appearanceButton"
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      iconText: "󰒓"
+      tooltipText: strings.t("appearance.heading")
+      foreground: root.foreground
+      bordered: true
+      focusable: true
+      Accessible.role: Accessible.Button
+      Accessible.name: tooltipText
+      Accessible.onPressAction: clicked()
+      selected: root.appearanceOpen
+      onClicked: {
+        if (root.closeAppearance()) return
+        root.chooserOpen = false
+        root.appearanceOpen = true
+        appearanceButton.forceActiveFocus()
+      }
+    }
+  }
+
+  component AppearanceSlider: Slider {
+    id: control
+
+    signal preview(int value)
+    signal commit()
+
+    width: parent.width
+    implicitHeight: Style.space(30)
+    from: 0
+    to: 100
+    stepSize: 1
+    focusPolicy: Qt.StrongFocus
+    onMoved: {
+      preview(Math.round(value))
+      if (!pressed) commit()
+    }
+    onPressedChanged: {
+      if (!pressed && root.appearanceOpen) commit()
+    }
+
+    background: Rectangle {
+      x: control.leftPadding
+      y: control.topPadding + (control.availableHeight - height) / 2
+      width: control.availableWidth
+      height: Style.space(6)
+      radius: height / 2
+      color: "#7f7f7f"
+
+      Rectangle {
+        width: parent.width * control.position
+        x: control.mirrored ? parent.width - width : 0
+        height: parent.height
+        radius: parent.radius
+        color: root.foreground
+      }
+    }
+
+    handle: Rectangle {
+      width: Style.space(16)
+      height: width
+      radius: width / 2
+      x: control.leftPadding + (control.availableWidth - width) * control.visualPosition
+      y: control.topPadding + (control.availableHeight - height) / 2
+      color: root.foreground
+      border.width: control.activeFocus ? Style.space(2) : 0
+      border.color: "#242424"
+    }
+  }
+
+  Column {
+    id: appearance
+    objectName: "appearanceSection"
     anchors.bottom: parent.bottom
-    width: header.width
-    player: root.selectedPlayer
-    panelOpen: root.panelOpen
-    foreground: root.foreground
+    visible: root.appearanceOpen
+    width: root.width
+    spacing: Style.space(6)
+
+    DiagnosticText {
+      text: strings.t("appearance.heading")
+      font.bold: true
+      Accessible.role: Accessible.Heading
+    }
+
+    DiagnosticText {
+      text: strings.t("appearance.transparencyValue").arg(I18n.formatNumber(root.transparency, 0))
+    }
+
+    AppearanceSlider {
+      id: transparencySlider
+      objectName: "transparencySlider"
+      value: root.transparency
+      Accessible.name: strings.t("appearance.transparency")
+      onPreview: value => root.transparencyPreview(value)
+      onCommit: root.transparencyCommitted()
+    }
+
+    DiagnosticText {
+      text: root.liquidnessAvailable
+        ? strings.t("appearance.liquidnessValue").arg(I18n.formatNumber(root.liquidness, 0))
+        : strings.t("appearance.liquidnessUnavailable")
+    }
+
+    AppearanceSlider {
+      id: liquidnessSlider
+      objectName: "liquidnessSlider"
+      enabled: root.liquidnessAvailable
+      opacity: enabled ? 1 : 0.45
+      value: root.liquidness
+      Accessible.name: strings.t("appearance.liquidness")
+      onPreview: value => root.liquidnessPreview(value)
+      onCommit: root.liquidnessCommitted()
+    }
   }
 }

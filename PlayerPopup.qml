@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
@@ -14,12 +15,66 @@ Panel {
   // Pass the widget's selection instance across that boundary.
   required property var selection
 
+  required property int savedTransparency
+  required property int savedLiquidness
+  property int previewTransparency: -1
+  readonly property int transparency: previewTransparency < 0 ? savedTransparency : previewTransparency
+  signal transparencyCommitted(int value)
+
+  readonly property string glassNamespace: "omarchy-glass-player-stage1"
+  property int previewLiquidness: -1
+  readonly property int liquidness: previewLiquidness < 0 ? savedLiquidness : previewLiquidness
+  signal liquidnessCommitted(int value)
+  property bool liquidnessAvailable: false
+  property int attemptedLiquidness: -1
+
+  function queueRefraction() {
+    if (opened && liquidness !== attemptedLiquidness && !refractionProcess.running && !refractionDelay.running)
+      refractionDelay.start()
+  }
+
+  onLiquidnessChanged: queueRefraction()
+  onOpenedChanged: {
+    if (opened) {
+      attemptedLiquidness = -1
+      queueRefraction()
+    } else {
+      refractionDelay.stop()
+      previewTransparency = -1
+      previewLiquidness = -1
+    }
+  }
+
   manageIpc: false
+
+  // Keep at most one command in flight. When it completes, use the newest
+  // slider value instead of sending every intermediate pointer position.
+  Timer {
+    id: refractionDelay
+    interval: 40
+    onTriggered: {
+      refractionProcess.requested = root.liquidness
+      refractionProcess.command = ["hyprctl", "hyprglass", "layer-refraction",
+                                   root.glassNamespace, String(root.liquidness / 50)]
+      refractionProcess.running = true
+    }
+  }
+
+  Process {
+    id: refractionProcess
+    property int requested: -1
+    stdout: StdioCollector { id: reply }
+    onExited: function(exitCode) {
+      root.liquidnessAvailable = exitCode === 0 && reply.text.trim() === "ok"
+      root.attemptedLiquidness = requested
+      root.queueRefraction()
+    }
+  }
 
   KeyboardPanel {
     id: panel
 
-    WlrLayershell.namespace: "omarchy-glass-player-stage1"
+    WlrLayershell.namespace: root.glassNamespace
 
     // This Omarchy build parents the key catcher to the card's content holder.
     readonly property BorderSurface glassCard: keys.parent?.parent as BorderSurface
@@ -29,7 +84,8 @@ Panel {
     property Binding glassFill: Binding {
       target: panel.glassCard
       property: "color"
-      value: Qt.rgba(0, 0, 0, 0.12)
+      // Even the clearest fill must stay above Hyprglass's 0.07 contour threshold.
+      value: Qt.rgba(0, 0, 0, 0.08 + (100 - root.transparency) * 0.004)
     }
 
     property Binding glassRounding: Binding {
@@ -44,7 +100,7 @@ Panel {
     bar: root.bar
     open: root.opened
     centerOnBar: false
-    focusTarget: sessions.transportFocus ?? keys
+    focusTarget: sessions.initialFocus
     contentWidth: fittedContentWidth(Style.space(540))
     contentHeight: fittedContentHeight(sessions.implicitHeight)
 
@@ -53,8 +109,11 @@ Panel {
 
       anchors.fill: parent
       Accessible.name: root.title
-      onCloseRequested: root.close()
+      onCloseRequested: {
+        if (!sessions.closeAppearance()) root.close()
+      }
       onTabRequested: function(direction) {
+        if (sessions.navigateAppearance(direction)) return
         const hostBar = root.bar as PluginBarApi
         if (hostBar) hostBar.switchPanelFrom(root.hostWidget, direction)
       }
@@ -65,6 +124,26 @@ Panel {
         anchors.fill: parent
         selection: root.selection
         panelOpen: root.opened
+        transparency: root.transparency
+        liquidness: root.liquidness
+        liquidnessAvailable: root.liquidnessAvailable
+        onLiquidnessPreview: value => root.previewLiquidness = value
+        onLiquidnessCommitted: {
+          if (root.opened && root.liquidnessAvailable && root.previewLiquidness >= 0)
+            root.liquidnessCommitted(root.previewLiquidness)
+          root.previewLiquidness = -1
+        }
+        onTransparencyPreview: value => root.previewTransparency = value
+        onTransparencyCommitted: {
+          if (root.opened && root.previewTransparency >= 0)
+            root.transparencyCommitted(root.previewTransparency)
+          root.previewTransparency = -1
+        }
+        onAppearanceOpenChanged: {
+          if (appearanceOpen) return
+          root.previewTransparency = -1
+          root.previewLiquidness = -1
+        }
         foreground: "#f5f5f5"
       }
     }
