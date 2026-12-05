@@ -17,6 +17,7 @@ Item {
   required property int transparency
   required property int liquidness
   required property bool liquidnessAvailable
+  property string glassColorChoice: "neutral"
   signal transparencyPreview(int value)
   signal transparencyCommitted()
   signal liquidnessPreview(int value)
@@ -52,28 +53,20 @@ Item {
   }
 
   function navigateAppearance(direction: int): bool {
-    if (appearanceOpen && direction < 0 && transparencySlider.activeFocus) {
-      appearanceButton.forceActiveFocus()
-      return true
+    const items = [appearanceButton]
+    if (appearanceOpen) {
+      items.push(transparencySlider)
+      if (liquidnessSlider.enabled) items.push(liquidnessSlider)
+      items.push(...colorPicker.focusItems)
     }
-    if (appearanceOpen && direction > 0 && appearanceButton.activeFocus) {
-      transparencySlider.forceActiveFocus()
-      return true
-    }
-    if (direction < 0 && liquidnessSlider.activeFocus) {
-      transparencySlider.forceActiveFocus()
-      return true
-    }
-    if (direction > 0 && transparencySlider.activeFocus && liquidnessSlider.enabled) {
-      liquidnessSlider.forceActiveFocus()
-      return true
-    }
-    if (direction > 0 && !appearanceButton.activeFocus && !transparencySlider.activeFocus && !liquidnessSlider.activeFocus) {
-      appearanceButton.forceActiveFocus()
-      return true
-    }
-    if (direction < 0 && appearanceButton.activeFocus && transportFocus) {
+    const current = items.findIndex(item => item.activeFocus)
+    if (current === 0 && direction < 0 && transportFocus) {
       transportFocus.forceActiveFocus()
+      return true
+    }
+    const next = items[current + direction]
+    if (next) {
+      next.forceActiveFocus()
       return true
     }
     return false
@@ -460,6 +453,14 @@ Item {
       Accessible.name: strings.t("appearance.liquidness")
       onPreview: value => root.liquidnessPreview(value)
       onCommit: root.liquidnessCommitted()
+    }
+
+    Plugin.GlassColorPicker {
+      id: colorPicker
+      width: parent.width
+      choice: root.glassColorChoice
+      foreground: root.foreground
+      onChosen: choice => root.glassColorChoice = choice
     }
   }
 }
