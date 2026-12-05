@@ -31,6 +31,7 @@
   "transport.pause": "Pause",
   "transport.previous": "Previous",
   "transport.next": "Next",
+  "appearance.heading": "Appearance",
   "volume.label": "Player volume",
   "volume.percent": "%1 · %2%",
   "volume.native": "Volume reported by the selected player",

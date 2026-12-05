@@ -15,6 +15,8 @@ Item {
   required property var selection
   required property bool panelOpen
   readonly property Item transportFocus: nowPlaying.transportFocus
+  signal appearanceRequested()
+
   readonly property MprisPlayer selectedPlayer: selection.selectedPlayer
 
   objectName: "playerSessions"
@@ -25,7 +27,7 @@ Item {
 
   implicitHeight: header.implicitHeight
     + (chooserOpen ? chooserHeight + sectionSpacing : 0)
-    + (playerVolume.visible ? playerVolume.implicitHeight + sectionSpacing : 0)
+    + footer.implicitHeight + sectionSpacing
 
   onPanelOpenChanged: if (!panelOpen) chooserOpen = false
 
@@ -142,8 +144,8 @@ Item {
     visible: root.chooserOpen
     anchors.top: autoMode.bottom
     anchors.topMargin: Style.space(8)
-    anchors.bottom: playerVolume.visible ? playerVolume.top : parent.bottom
-    anchors.bottomMargin: playerVolume.visible ? root.sectionSpacing : 0
+    anchors.bottom: footer.top
+    anchors.bottomMargin: root.sectionSpacing
     width: root.width
     contentWidth: width
     contentHeight: rows.implicitHeight
@@ -274,12 +276,38 @@ Item {
       }
     }
   }
-  Plugin.PlayerVolume {
-    id: playerVolume
+  Item {
+    id: footer
+
     anchors.bottom: parent.bottom
-    width: header.width
-    player: root.selectedPlayer
-    panelOpen: root.panelOpen
-    foreground: root.foreground
+    width: root.width
+    implicitHeight: Math.max(appearanceButton.height, playerVolume.visible ? playerVolume.implicitHeight : 0)
+
+    Plugin.PlayerVolume {
+      id: playerVolume
+      anchors.left: parent.left
+      anchors.right: appearanceButton.left
+      anchors.rightMargin: root.sectionSpacing
+      anchors.verticalCenter: parent.verticalCenter
+      player: root.selectedPlayer
+      panelOpen: root.panelOpen
+      foreground: root.foreground
+    }
+
+    Ui.Button {
+      id: appearanceButton
+      objectName: "appearanceButton"
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      iconText: "󰒓"
+      tooltipText: strings.t("appearance.heading")
+      foreground: root.foreground
+      bordered: true
+      focusable: true
+      Accessible.role: Accessible.Button
+      Accessible.name: tooltipText
+      Accessible.onPressAction: clicked()
+      onClicked: root.appearanceRequested()
+    }
   }
 }
