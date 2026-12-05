@@ -11,7 +11,6 @@ import "." as Plugin
 Item {
   id: root
 
-  required property string title
   required property color foreground
   required property var selection
   required property bool panelOpen
@@ -20,8 +19,20 @@ Item {
 
   objectName: "playerSessions"
   readonly property int sectionSpacing: Style.space(8)
-  implicitHeight: header.implicitHeight + rows.implicitHeight + sectionSpacing
+  readonly property int chooserHeight: chooserOpen
+    ? Style.space(8) + autoMode.height + Math.min(rows.implicitHeight, Style.space(134)) : 0
+  property bool chooserOpen: false
+
+  implicitHeight: header.implicitHeight
+    + (chooserOpen ? chooserHeight + sectionSpacing : 0)
     + (playerVolume.visible ? playerVolume.implicitHeight + sectionSpacing : 0)
+
+  onPanelOpenChanged: if (!panelOpen) chooserOpen = false
+
+  function dismissChooser() {
+    chooserOpen = false
+    sourceToggle.forceActiveFocus()
+  }
 
   Commons.Translations {
     id: strings
@@ -64,12 +75,38 @@ Item {
   Column {
     id: header
 
-    width: Math.max(0, root.width - Style.space(12))
-    spacing: Style.space(8)
+    width: root.width
+    spacing: root.sectionSpacing
 
-    DiagnosticText {
-      text: root.title
-      font.bold: true
+    Row {
+      width: parent.width
+      spacing: Style.space(8)
+
+      DiagnosticText {
+        objectName: "selectionSummary"
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, parent.width - sourceToggle.width - parent.spacing)
+        wrapMode: Text.NoWrap
+        maximumLineCount: 1
+        text: {
+          const player = root.selectedPlayer
+          if (!player) return strings.t("selection.autoEmpty")
+          const key = root.selection.automatic ? "selection.autoFollowing" : "selection.pinned"
+          return strings.t(key).arg(root.playerName(player))
+        }
+      }
+
+      Ui.Button {
+        id: sourceToggle
+        objectName: "sourceToggle"
+        width: Math.min(implicitWidth, parent.width / 2)
+        text: strings.t(root.chooserOpen ? "selection.hideSources" : "selection.sources")
+        foreground: root.foreground
+        bordered: true
+        focusable: true
+        selected: root.chooserOpen
+        onClicked: root.chooserOpen = !root.chooserOpen
+      }
     }
 
     Plugin.NowPlaying {
@@ -81,30 +118,30 @@ Item {
       sourceName: player ? root.playerName(player) : ""
       foreground: root.foreground
     }
+  }
 
-    DiagnosticText {
-      objectName: "selectionSummary"
-      text: {
-        const player = root.selectedPlayer
-        if (!player) return strings.t("selection.autoEmpty")
-        const key = root.selection.automatic ? "selection.autoFollowing" : "selection.pinned"
-        return strings.t(key).arg(root.playerName(player))
-      }
-    }
+  Ui.Button {
+    id: autoMode
 
-    Ui.Button {
-      objectName: "autoMode"
-      text: strings.t("selection.auto")
-      foreground: root.foreground
-      selected: root.selection.automatic
-      onClicked: root.selection.followAutomatically()
+    objectName: "autoMode"
+    anchors.top: header.bottom
+    anchors.topMargin: root.sectionSpacing
+    visible: root.chooserOpen
+    text: strings.t("selection.auto")
+    foreground: root.foreground
+    focusable: true
+    selected: root.selection.automatic
+    onClicked: {
+      root.selection.followAutomatically()
+      if (root.chooserOpen) root.dismissChooser()
     }
   }
 
   Flickable {
     objectName: "sourceChooser"
-    anchors.top: header.bottom
-    anchors.topMargin: root.sectionSpacing
+    visible: root.chooserOpen
+    anchors.top: autoMode.bottom
+    anchors.topMargin: Style.space(8)
     anchors.bottom: playerVolume.visible ? playerVolume.top : parent.bottom
     anchors.bottomMargin: playerVolume.visible ? root.sectionSpacing : 0
     width: root.width
@@ -118,8 +155,8 @@ Item {
     Column {
       id: rows
 
-      width: header.width
-      spacing: Style.space(10)
+      width: Math.max(0, root.width - Style.space(12))
+      spacing: Style.space(6)
 
       DiagnosticText {
         objectName: "emptyState"
@@ -145,7 +182,13 @@ Item {
 
           function choose() {
             root.selection.pin(row.modelData.dbusName)
+            if (root.chooserOpen) root.dismissChooser()
           }
+
+          activeFocusOnTab: true
+          Keys.onReturnPressed: row.choose()
+          Keys.onEnterPressed: row.choose()
+          Keys.onSpacePressed: row.choose()
 
           Accessible.role: Accessible.RadioButton
           Accessible.name: root.playerName(modelData) + " (" + modelData.dbusName + ")"
@@ -155,7 +198,8 @@ Item {
           Rectangle {
             anchors.fill: parent
             radius: Style.cornerRadius
-            color: hover.hovered ? Style.hoverFillFor(root.foreground, Commons.Color.accent)
+            color: row.activeFocus ? Style.focusFillFor(root.foreground, Commons.Color.accent)
+              : hover.hovered ? Style.hoverFillFor(root.foreground, Commons.Color.accent)
               : row.selected ? Style.selectedFillFor(root.foreground, Commons.Color.accent)
               : "transparent"
           }

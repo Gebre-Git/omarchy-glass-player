@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.Commons
-import qs.Commons as Commons
 
 Item {
   id: root
@@ -22,6 +21,7 @@ Item {
   readonly property real reported: Math.max(0, elapsed + correction)
   readonly property real shown: Number.isFinite(preview) ? preview
     : Number.isFinite(pending) ? pending : reported
+  readonly property real remaining: hasProgress ? Math.max(0, Math.floor(duration) - Math.floor(shown)) : NaN
   readonly property real position: hasProgress ? Math.max(0, Math.min(1, shown / duration)) : 0
 
   property MprisPlayer pressedPlayer: null
@@ -36,7 +36,7 @@ Item {
 
   objectName: "nowPlayingProgress"
   visible: hasProgress
-  implicitHeight: seekAvailable ? Style.space(20) : Style.space(5)
+  implicitHeight: seekAvailable ? Style.space(44) : Style.space(12)
 
   function targetAt(x: real): real {
     const fraction = Math.max(0, Math.min(1, (x - trackBar.x) / Math.max(1, trackBar.width)))
@@ -165,28 +165,28 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     x: root.seekAvailable ? thumb.width / 2 : 0
     width: Math.max(0, parent.width - x * 2)
-    height: Style.space(5)
+    height: Style.space(7)
     radius: height / 2
-    color: Style.selectedFillFor(root.foreground, Commons.Color.accent)
+    color: "#7f7f7f"
 
     Rectangle {
       x: root.mirrored ? parent.width - width : 0
       width: parent.width * root.position
       height: parent.height
       radius: height / 2
-      color: Commons.Color.accent
+      color: root.foreground
     }
   }
 
   Rectangle {
     id: thumb
     visible: root.seekAvailable
-    width: Style.space(12)
+    width: Style.space(18)
     height: width
     radius: width / 2
     x: trackBar.x + trackBar.width * (root.mirrored ? 1 - root.position : root.position) - width / 2
     anchors.verticalCenter: parent.verticalCenter
-    color: Commons.Color.accent
+    color: root.foreground
   }
 
   MouseArea {

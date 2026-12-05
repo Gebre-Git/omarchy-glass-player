@@ -122,7 +122,8 @@ ShellRoot {
     function seekInput(phase: string, fraction: real): bool {
       const timeline = root.findItem(widget, "nowPlayingProgress")
       const x = timeline.width * fraction
-      const y = timeline.height / 2
+      // Exercise the hit area above the rail as well as the timeline mapping.
+      const y = Math.min(4, timeline.height / 2)
       if (phase === "escape") return events.keyClick(Qt.Key_Escape, Qt.NoModifier, 0)
       if (phase === "press") return events.mousePress(timeline, x, y, Qt.LeftButton, Qt.NoModifier, 0)
       if (phase === "move") return events.mouseMove(timeline, x, y, 0, Qt.LeftButton, Qt.NoModifier)
@@ -148,7 +149,9 @@ ShellRoot {
         artist: root.findItem(view, "nowPlayingArtist").text,
         playing: view.player?.isPlaying ?? false,
         elapsed: view.elapsed,
-        time: root.findItem(view, "nowPlayingTime").text,
+        time: progress.accessibleLabel,
+        elapsedLabel: root.findItem(view, "nowPlayingElapsed").text,
+        remainingLabel: root.findItem(view, "nowPlayingRemaining").text,
         progress: progress.visible ? progress.position : null,
         seekAvailable: progress.seekAvailable,
         preview: progress.preview,
@@ -173,7 +176,7 @@ ShellRoot {
         selectedId: widget.selection.selectedId
       }
       for (const row of rows) {
-        if (row.objectName === "emptyState" && row.visible) {
+        if (row.objectName === "emptyState" && widget.opened && !widget.selection.selectedId) {
           result.empty = row.text
         } else if (row.objectName.startsWith("org.mpris.MediaPlayer2.")) {
           const details = { selected: row.selected }

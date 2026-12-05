@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
 import "." as Plugin
@@ -18,6 +19,26 @@ Panel {
   KeyboardPanel {
     id: panel
 
+    WlrLayershell.namespace: "omarchy-glass-player-stage1"
+
+    // This Omarchy build parents the key catcher to the card's content holder.
+    readonly property BorderSurface glassCard: keys.parent?.parent as BorderSurface
+
+    // Hyprglass traces this fill and composites the blurred, tinted
+    // backdrop behind the card's sharp QML content.
+    property Binding glassFill: Binding {
+      target: panel.glassCard
+      property: "color"
+      value: Qt.rgba(0, 0, 0, 0.12)
+    }
+
+    property Binding glassRounding: Binding {
+      target: panel.glassCard
+      property: "radius"
+      value: Style.space(22)
+    }
+
+    padding: Style.space(34)
     anchorItem: root.anchorItem
     owner: root.hostWidget
     bar: root.bar
@@ -25,12 +46,13 @@ Panel {
     centerOnBar: false
     focusTarget: sessions.transportFocus ?? keys
     contentWidth: fittedContentWidth(Style.space(540))
-    contentHeight: fittedContentHeight(sessions.implicitHeight, Style.space(440))
+    contentHeight: fittedContentHeight(sessions.implicitHeight)
 
     PanelKeyCatcher {
       id: keys
 
       anchors.fill: parent
+      Accessible.name: root.title
       onCloseRequested: root.close()
       onTabRequested: function(direction) {
         const hostBar = root.bar as PluginBarApi
@@ -41,10 +63,9 @@ Panel {
         id: sessions
 
         anchors.fill: parent
-        title: root.title
         selection: root.selection
         panelOpen: root.opened
-        foreground: root.barForeground
+        foreground: "#f5f5f5"
       }
     }
   }
