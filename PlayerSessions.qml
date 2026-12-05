@@ -15,7 +15,7 @@ Item {
   required property var selection
   required property bool panelOpen
   readonly property Item transportFocus: nowPlaying.transportFocus
-  signal appearanceRequested()
+  readonly property Item initialFocus: transportFocus ?? appearanceButton
 
   readonly property MprisPlayer selectedPlayer: selection.selectedPlayer
 
@@ -24,12 +24,37 @@ Item {
   readonly property int chooserHeight: chooserOpen
     ? Style.space(8) + autoMode.height + Math.min(rows.implicitHeight, Style.space(134)) : 0
   property bool chooserOpen: false
+  property bool appearanceOpen: false
 
   implicitHeight: header.implicitHeight
     + (chooserOpen ? chooserHeight + sectionSpacing : 0)
     + footer.implicitHeight + sectionSpacing
+    + (appearanceOpen ? appearance.implicitHeight + sectionSpacing : 0)
 
-  onPanelOpenChanged: if (!panelOpen) chooserOpen = false
+  onPanelOpenChanged: {
+    if (panelOpen) return
+    chooserOpen = false
+    appearanceOpen = false
+  }
+
+  function closeAppearance(): bool {
+    if (!appearanceOpen) return false
+    appearanceOpen = false
+    appearanceButton.forceActiveFocus()
+    return true
+  }
+
+  function navigateAppearance(direction: int): bool {
+    if (direction > 0 && !appearanceButton.activeFocus) {
+      appearanceButton.forceActiveFocus()
+      return true
+    }
+    if (direction < 0 && appearanceButton.activeFocus && transportFocus) {
+      transportFocus.forceActiveFocus()
+      return true
+    }
+    return false
+  }
 
   function dismissChooser() {
     chooserOpen = false
@@ -107,7 +132,10 @@ Item {
         bordered: true
         focusable: true
         selected: root.chooserOpen
-        onClicked: root.chooserOpen = !root.chooserOpen
+        onClicked: {
+          root.chooserOpen = !root.chooserOpen
+          if (root.chooserOpen) root.appearanceOpen = false
+        }
       }
     }
 
@@ -279,7 +307,8 @@ Item {
   Item {
     id: footer
 
-    anchors.bottom: parent.bottom
+    anchors.bottom: appearance.visible ? appearance.top : parent.bottom
+    anchors.bottomMargin: appearance.visible ? root.sectionSpacing : 0
     width: root.width
     implicitHeight: Math.max(appearanceButton.height, playerVolume.visible ? playerVolume.implicitHeight : 0)
 
@@ -307,7 +336,28 @@ Item {
       Accessible.role: Accessible.Button
       Accessible.name: tooltipText
       Accessible.onPressAction: clicked()
-      onClicked: root.appearanceRequested()
+      selected: root.appearanceOpen
+      onClicked: {
+        if (root.closeAppearance()) return
+        root.chooserOpen = false
+        root.appearanceOpen = true
+        appearanceButton.forceActiveFocus()
+      }
+    }
+  }
+
+  Column {
+    id: appearance
+    objectName: "appearanceSection"
+    anchors.bottom: parent.bottom
+    visible: root.appearanceOpen
+    width: root.width
+    spacing: Style.space(6)
+
+    DiagnosticText {
+      text: strings.t("appearance.heading")
+      font.bold: true
+      Accessible.role: Accessible.Heading
     }
   }
 }

@@ -44,7 +44,7 @@ Panel {
     bar: root.bar
     open: root.opened
     centerOnBar: false
-    focusTarget: sessions.transportFocus ?? keys
+    focusTarget: sessions.initialFocus
     contentWidth: fittedContentWidth(Style.space(540))
     contentHeight: fittedContentHeight(sessions.implicitHeight)
 
@@ -53,8 +53,11 @@ Panel {
 
       anchors.fill: parent
       Accessible.name: root.title
-      onCloseRequested: root.close()
+      onCloseRequested: {
+        if (!sessions.closeAppearance()) root.close()
+      }
       onTabRequested: function(direction) {
+        if (sessions.navigateAppearance(direction)) return
         const hostBar = root.bar as PluginBarApi
         if (hostBar) hostBar.switchPanelFrom(root.hostWidget, direction)
       }
