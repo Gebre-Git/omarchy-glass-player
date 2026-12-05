@@ -20,10 +20,7 @@ Column {
   function submitCustom() {
     const hex = Colors.customHex(hexField.text)
     invalidHex = hex === ""
-    if (!invalidHex) {
-      hexField.text = hex
-      chosen(hex)
-    }
+    if (!invalidHex) chosen(hex)
   }
 
   objectName: "glassColorPicker"
@@ -42,7 +39,7 @@ Column {
     Accessible.name: text
 
     indicator: Rectangle {
-      x: swatch.leftPadding
+      x: swatch.mirrored ? swatch.width - swatch.rightPadding - width : swatch.leftPadding
       y: (swatch.height - height) / 2
       width: Commons.Style.space(13)
       height: width
@@ -52,7 +49,8 @@ Column {
       border.width: 1
     }
     contentItem: Text {
-      leftPadding: swatch.indicator.width + swatch.spacing
+      leftPadding: swatch.mirrored ? 0 : swatch.indicator.width + swatch.spacing
+      rightPadding: swatch.mirrored ? swatch.indicator.width + swatch.spacing : 0
       verticalAlignment: Text.AlignVCenter
       text: swatch.text
       textFormat: Text.PlainText
