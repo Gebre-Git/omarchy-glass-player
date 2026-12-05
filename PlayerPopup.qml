@@ -14,7 +14,12 @@ Panel {
   // Pass the widget's selection instance across that boundary.
   required property var selection
 
-  property int transparency: 90
+  required property int savedTransparency
+  property int previewTransparency: -1
+  readonly property int transparency: previewTransparency < 0 ? savedTransparency : previewTransparency
+  signal transparencyCommitted(int value)
+
+  onOpenedChanged: if (!opened) previewTransparency = -1
 
   manageIpc: false
 
@@ -72,7 +77,13 @@ Panel {
         selection: root.selection
         panelOpen: root.opened
         transparency: root.transparency
-        onTransparencyPreview: value => root.transparency = value
+        onTransparencyPreview: value => root.previewTransparency = value
+        onTransparencyCommitted: {
+          if (root.opened && root.previewTransparency >= 0)
+            root.transparencyCommitted(root.previewTransparency)
+          root.previewTransparency = -1
+        }
+        onAppearanceOpenChanged: if (!appearanceOpen) root.previewTransparency = -1
         foreground: "#f5f5f5"
       }
     }

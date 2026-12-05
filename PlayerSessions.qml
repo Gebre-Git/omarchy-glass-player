@@ -16,6 +16,7 @@ Item {
   required property bool panelOpen
   required property int transparency
   signal transparencyPreview(int value)
+  signal transparencyCommitted()
   readonly property Item transportFocus: nowPlaying.transportFocus
   readonly property Item initialFocus: transportFocus ?? appearanceButton
 
@@ -385,7 +386,13 @@ Item {
       value: root.transparency
       focusPolicy: Qt.StrongFocus
       Accessible.name: strings.t("appearance.transparency")
-      onMoved: root.transparencyPreview(Math.round(value))
+      onMoved: {
+        root.transparencyPreview(Math.round(value))
+        if (!pressed) root.transparencyCommitted()
+      }
+      onPressedChanged: {
+        if (!pressed && root.appearanceOpen) root.transparencyCommitted()
+      }
 
       background: Rectangle {
         x: transparencySlider.leftPadding
