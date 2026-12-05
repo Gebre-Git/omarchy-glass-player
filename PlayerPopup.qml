@@ -138,6 +138,7 @@ Panel {
         liquidness: root.liquidness
         liquidnessAvailable: root.liquidnessAvailable
         glassColorChoice: root.glassColorChoice
+        glassHue: root.glassHue
         onGlassColorChosen: choice => root.glassColorChoice = choice
         onLiquidnessPreview: value => root.previewLiquidness = value
         onLiquidnessCommitted: {

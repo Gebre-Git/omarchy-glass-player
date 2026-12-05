@@ -17,6 +17,7 @@ Item {
   required property int transparency
   required property int liquidness
   required property bool liquidnessAvailable
+  required property color glassHue
   required property string glassColorChoice
   signal glassColorChosen(string choice)
   signal transparencyPreview(int value)
@@ -164,6 +165,7 @@ Item {
       active: root.panelOpen
       sourceName: player ? root.playerName(player) : ""
       foreground: root.foreground
+      glassHue: root.glassHue
     }
   }
 
