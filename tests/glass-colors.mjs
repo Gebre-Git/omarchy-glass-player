@@ -86,3 +86,18 @@ test("restore the mode independently and return to the saved swatch or custom hu
     assert.equal(colors.savedMode(undefined), "manual");
     assert.equal(colors.savedMode("unexpected"), "manual");
 });
+
+test("reset restores exactly the five appearance preferences and retains other settings", () => {
+    const existing = {
+        id: "io.github.gebre-git.glass-player", unrelated: true,
+        transparency: 19, liquidness: 74, glassColorMode: "auto",
+        glassColor: "#2457ab", colorIntensity: 86,
+    };
+    const before = JSON.stringify(existing);
+    assert.deepEqual({ ...colors.resetAppearance(existing) }, {
+        id: existing.id, unrelated: true,
+        transparency: 90, liquidness: 50, glassColorMode: "manual",
+        glassColor: "neutral", colorIntensity: 50,
+    });
+    assert.equal(JSON.stringify(existing), before);
+});
