@@ -6,11 +6,12 @@ Escape, or click outside to dismiss it.
 
 ## Appearance
 
-Open the music note beside the clock and select the gear to the right of
-**Player volume**. From the transport controls, Tab moves through the source chooser, the
-adjustable volume slider, and the gear. Use the arrow keys to change volume
-in five-point steps. Press Enter or Space on the gear to open Appearance,
-then Tab to its controls. Escape closes Appearance first, then the popup.
+Open the music note beside the clock and use the gear beside transport to
+open **Settings**. Player Volume comes first, followed by Appearance. From
+transport, Tab moves to the waveform and then the gear. Space opens the
+focused control. Tab from the open gear to volume and use the arrow keys
+to adjust it in five-point steps. Escape closes Settings or the source
+chooser first, then the popup.
 
 Higher values reveal more of the live backdrop. The slider previews the
 change while you drag and saves on release. Keyboard adjustments save as
@@ -81,16 +82,39 @@ keyboard volume changes. Pinning and returning to Auto kept the source
 chooser label in sync. Reset restored all five appearance defaults and
 added zero playback, seek, or volume commands to the fixture log.
 
+### Glass control refinement
+
+A same-scale comparison on the installed desktop used a 150 × 83 Chromium
+thumbnail, the same 540 logical px popup width, a 1.25 display scale, and
+the same diagonal backdrop. The square tile filled to its corners. Both
+timestamps aligned with the 7 px rail, which transmitted the light/dark
+edge. The 94 px button showed its top and bottom reflections on the
+stationary backdrop. The title and controls remained readable on a busy
+Chromium page. Auto tint still sampled the original artwork.
+
+A controllable MPRIS session recorded zero commands when opening Sources,
+pinning the session, or opening Settings. Keyboard volume moved the fixture
+from 62% to 67%, and a pointer drag finished at 68%. The inline rail sent
+one seek on release to 89.411 seconds. Previous, Pause, Next, and Play each
+sent one command. Escape closed Settings and then the popup. Reset
+Appearance restored the five defaults without adding media commands.
+
+The focused private-bus command is `python tests/discovery.py --refinement`.
+On the tested Quickshell build its offscreen IPC target was unavailable, so
+the interactions above were verified on the installed popup using the same
+MPRIS fixture.
+
 ## Now Playing
 
 The view reads the selected session's title, artist or channel, source, and
-artwork. Long titles wrap to two lines. Square covers and wide thumbnails keep
-their original proportions. Artwork uses local file URLs or supported inline
-images, with a fallback while loading or when unavailable. The plugin makes no
+artwork. Long titles wrap to two lines inside a fixed-height header. The square
+tile uses a centered cover crop and rounded corners. The Auto sampler reads the
+uncropped artwork. Artwork uses local file URLs or supported inline images,
+with a same-size fallback while loading or when unavailable. The plugin makes no
 network requests for artwork.
 
 Elapsed time and duration are displayed as `m:ss` or `h:mm:ss`. A known positive
-duration and a usable position enable the progress bar and remaining time.
+duration and a usable position show elapsed and total time on the rail’s centerline.
 With zero or missing duration, the popup displays the elapsed time alone when
 available. The counter updates while the open popup follows a playing track.
 A pause freezes it, and a seek or reopening reads the current Quickshell
@@ -128,8 +152,8 @@ same.
 
 With a usable position, a finite positive duration, and MPRIS seek capability,
 the timeline has a draggable thumb. Click the rail or drag to preview a
-timestamp. The elapsed and remaining times follow the pointer until release,
-when the plugin sends one seek. Paused playback stays paused. Known-duration
+timestamp. Elapsed time follows the pointer until release, when the plugin sends
+one seek. The total duration stays fixed to the right of the timeline. Paused playback stays paused. Known-duration
 tracks without seeking keep their read-only progress. Missing or zero duration
 leaves the elapsed time visible when the player supplies a position.
 
@@ -142,7 +166,7 @@ within 1.5 seconds when a seek goes unconfirmed.
 
 ## Player volume
 
-The bottom slider reads the volume for the session shown in Now Playing. The
+The first slider in Settings reads the volume for the session shown in Now Playing. The
 percentage follows adjustments and external changes. You can adjust from
 0% through 100%. Higher values reported by a player are preserved until you
 adjust the slider.
@@ -167,7 +191,7 @@ source only read volume.
   player that's already playing. Tracking continues while the popup is closed.
   The selected player keeps its selection when paused. Changes to track
   metadata, artwork, position, and volume leave the selection alone.
-- Open **Sources** and click a row to pin that exact D-Bus session. The popup shows either
+- Open the waveform chooser and click a row to pin that exact D-Bus session. The chooser shows either
   “Auto follows …” or “Pinned …” and marks the chosen row. Click **Auto** to
   return to the choice kept up to date in the background. Selection only changes
   what the plugin follows.
@@ -198,7 +222,7 @@ omarchy plugin validate .
     "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
     "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" \
     "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml" "$PWD/SeekTimeline.qml" \
-    "$PWD/PlayerVolume.qml" "$PWD/VolumeGraph.qml" "$PWD/GlassColorPicker.qml"
+    "$PWD/PlayerVolume.qml" "$PWD/VolumeGraph.qml" "$PWD/GlassColorPicker.qml" "$PWD/GlassLens.qml"
 )
 ```
 
@@ -217,7 +241,7 @@ mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
   install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
     PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
-    PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js "$plugin_dir/" &&
+    PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js GlassLens.qml "$plugin_dir/" &&
   install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
   omarchy plugin validate "$plugin_dir" &&
   omarchy-shell shell rescanPlugins
