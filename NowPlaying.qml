@@ -19,6 +19,7 @@ Column {
   required property color glassHue
   required property int colorIntensity
   property alias sourceSlot: sourceRow
+  property alias settingsSlot: settingsTarget
 
   readonly property bool transportPlaying: player?.isPlaying ?? false
   readonly property bool canPlay: player?.canPlay ?? false
@@ -366,53 +367,67 @@ Column {
     }
   }
 
-  Row {
-    anchors.horizontalCenter: parent.horizontalCenter
-    spacing: Style.space(16)
-    visible: !!root.player
-    LayoutMirroring.enabled: false
-    LayoutMirroring.childrenInherit: true
+  Item {
+    width: root.width
+    implicitHeight: Math.max(root.player ? controls.implicitHeight : 0, settingsTarget.height)
 
-    Plugin.TransportButton {
-      id: previous
-
+    Item {
+      id: settingsTarget
+      anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      KeyNavigation.right: playPause
-      objectName: "transportPrevious"
-      player: root.player
-      foreground: root.foreground
-      enabled: root.active && root.canPrevious
-      operation: "previous"
-      text: strings.t("transport.previous")
-      onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      width: Style.space(44)
+      height: width
     }
 
-    Plugin.TransportButton {
-      id: playPause
+    Row {
+      id: controls
+      anchors.centerIn: parent
+      spacing: Style.space(16)
+      visible: !!root.player
+      LayoutMirroring.enabled: false
+      LayoutMirroring.childrenInherit: true
 
-      objectName: "transportPlayPause"
-      player: root.player
-      foreground: root.foreground
-      enabled: root.active && root.canTogglePlayback
-      operation: root.transportPlaying ? "pause" : "play"
-      text: strings.t(root.transportPlaying ? "transport.pause" : "transport.play")
-      KeyNavigation.left: previous
-      KeyNavigation.right: next
-      onActivated: function(target, operation) { root.sendTransport(target, operation) }
-    }
+      Plugin.TransportButton {
+        id: previous
 
-    Plugin.TransportButton {
-      id: next
+        anchors.verticalCenter: parent.verticalCenter
+        KeyNavigation.right: playPause
+        objectName: "transportPrevious"
+        player: root.player
+        foreground: root.foreground
+        enabled: root.active && root.canPrevious
+        operation: "previous"
+        text: strings.t("transport.previous")
+        onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      }
 
-      anchors.verticalCenter: parent.verticalCenter
-      KeyNavigation.left: playPause
-      objectName: "transportNext"
-      player: root.player
-      foreground: root.foreground
-      enabled: root.active && root.canNext
-      operation: "next"
-      text: strings.t("transport.next")
-      onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      Plugin.TransportButton {
+        id: playPause
+
+        objectName: "transportPlayPause"
+        player: root.player
+        foreground: root.foreground
+        enabled: root.active && root.canTogglePlayback
+        operation: root.transportPlaying ? "pause" : "play"
+        text: strings.t(root.transportPlaying ? "transport.pause" : "transport.play")
+        KeyNavigation.left: previous
+        KeyNavigation.right: next
+        onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      }
+
+      Plugin.TransportButton {
+        id: next
+
+        anchors.verticalCenter: parent.verticalCenter
+        KeyNavigation.left: playPause
+        objectName: "transportNext"
+        player: root.player
+        foreground: root.foreground
+        enabled: root.active && root.canNext
+        operation: "next"
+        text: strings.t("transport.next")
+        onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      }
     }
   }
 }

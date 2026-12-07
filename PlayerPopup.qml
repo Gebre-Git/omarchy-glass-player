@@ -151,7 +151,7 @@ Panel {
       anchors.fill: parent
       Accessible.name: root.title
       onCloseRequested: {
-        if (!sessions.closeAppearance()) root.close()
+        if (!sessions.closeSettings() && !sessions.dismissChooser()) root.close()
       }
       onTabRequested: function(direction) {
         if (sessions.navigateAppearance(direction)) return
@@ -192,7 +192,7 @@ Panel {
             root.transparencyCommitted(root.previewTransparency)
           root.previewTransparency = -1
         }
-        onAppearanceOpenChanged: if (!appearanceOpen) root.clearAppearancePreview()
+        onSettingsOpenChanged: if (!settingsOpen) root.clearAppearancePreview()
         onAppearanceReset: {
           root.clearAppearancePreview()
           root.appearanceReset()

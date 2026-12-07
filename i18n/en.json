@@ -30,6 +30,7 @@
   "transport.pause": "Pause",
   "transport.previous": "Previous",
   "transport.next": "Next",
+  "settings.heading": "Settings",
   "appearance.heading": "Appearance",
   "appearance.transparency": "Transparency",
   "appearance.transparencyValue": "Transparency · %1%",
