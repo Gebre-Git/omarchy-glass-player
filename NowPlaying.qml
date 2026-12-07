@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
@@ -133,7 +134,6 @@ Column {
     property var hueResult: null
 
     anchors.fill: parent
-    anchors.margins: Style.space(3)
     source: modelData.url
     visible: status === Image.Ready && !!root.artworkRequest
       && modelData.player === root.artworkRequest.player
@@ -189,11 +189,19 @@ Column {
     }
   }
 
-  Row {
+  Item {
     id: hero
 
     width: root.width
-    spacing: root.player ? Style.space(14) : 0
+    height: Style.space(102)
+
+    Item {
+      id: sourceRow
+      anchors.top: parent.top
+      anchors.right: parent.right
+      width: Style.space(46)
+      height: width
+    }
 
     Rectangle {
       id: banner
@@ -202,9 +210,11 @@ Column {
       property CoverImage currentImage: null
       readonly property bool ready: currentImage?.visible ?? false
 
-      width: Style.space(96)
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: Style.space(102)
       height: width
-      radius: Style.space(8)
+      radius: Style.space(13)
       visible: !!root.player
       clip: true
       color: {
@@ -214,11 +224,50 @@ Column {
         return Qt.tint(base, Qt.rgba(hue.r, hue.g, hue.b, tint))
       }
 
-      TrackText {
+      Text {
         anchors.centerIn: parent
-        horizontalAlignment: Text.AlignHCenter
         visible: !banner.ready
-        text: strings.t("nowPlaying.noArtwork")
+        text: "♪"
+        textFormat: Text.PlainText
+        color: "#adc0cf"
+        font.family: "sans-serif"
+        font.pixelSize: Style.space(34)
+        Accessible.name: strings.t("nowPlaying.noArtwork")
+      }
+
+      Rectangle {
+        id: tileMask
+
+        anchors.fill: parent
+        radius: banner.radius
+        visible: false
+        color: "white"
+        antialiasing: true
+        layer.enabled: true
+      }
+
+      ShaderEffectSource {
+        anchors.fill: parent
+        sourceItem: banner.currentImage
+        hideSource: true
+        visible: banner.ready
+        sourceRect: {
+          const image = banner.currentImage
+          if (!image) return Qt.rect(0, 0, 0, 0)
+          const edge = Math.min(image.paintedWidth, image.paintedHeight)
+          return Qt.rect((image.width - edge) / 2, (image.height - edge) / 2, edge, edge)
+        }
+
+        // Crop the displayed texture while leaving the original image
+        // available to the artwork sampler.
+        layer.enabled: visible
+        layer.effect: MultiEffect {
+          autoPaddingEnabled: false
+          maskEnabled: true
+          maskSource: tileMask
+          maskThresholdMin: 0.5
+          maskSpreadAtMin: 1
+        }
       }
 
       Repeater {
@@ -234,24 +283,21 @@ Column {
 
     Column {
       anchors.verticalCenter: parent.verticalCenter
-      width: Math.max(0, hero.width - (root.player ? banner.width + hero.spacing : 0))
+      anchors.left: banner.visible ? banner.right : hero.left
+      anchors.leftMargin: banner.visible ? Style.space(20) : 0
+      anchors.right: sourceRow.left
+      anchors.rightMargin: Style.space(8)
       spacing: Style.space(4)
-
-      Item {
-        id: sourceRow
-        width: parent.width
-        height: childrenRect.height
-      }
 
       TrackText {
         objectName: "nowPlayingTitle"
         text: root.player
           ? root.player.trackTitle.trim() || strings.t("nowPlaying.unknownTitle")
           : strings.t("nowPlaying.noPlayer")
-        font.pixelSize: Style.space(21)
+        font.pixelSize: Style.space(23)
         font.weight: Font.DemiBold
         lineHeightMode: Text.FixedHeight
-        lineHeight: Style.space(21)
+        lineHeight: Style.space(24)
         wrapMode: Text.Wrap
         maximumLineCount: 2
       }
@@ -261,7 +307,7 @@ Column {
         visible: root.artistName !== ""
         text: root.artistName
         color: "#d0d0d0"
-        font.pixelSize: Style.space(13)
+        font.pixelSize: Style.space(15)
       }
     }
   }
