@@ -40,3 +40,49 @@ test("glass tint rises from zero, matches Stage 5 at 50%, and fits the clear car
         assert.ok(amounts[4] * peak <= minimumAlpha);
     }
 });
+
+test("artwork sampling chooses a representative hue above gray and transparent pixels", () => {
+    const rgba = [
+        [18, 18, 18, 255], [225, 225, 225, 255], [20, 240, 50, 0],
+        [207, 35, 42, 255], [196, 31, 38, 255], [232, 47, 28, 255], [30, 138, 183, 255],
+    ];
+    const result = colors.artworkHue(new Uint8ClampedArray(rgba.flat()));
+    assert.match(result, /^#[0-9a-f]{6}$/);
+    const [red, green, blue] = result.slice(1).match(/../g).map(hex => parseInt(hex, 16));
+    assert.ok(red > green * 3 && red > blue * 3, result);
+});
+
+test("missing, failed, and colorless artwork use Neutral in Auto", () => {
+    const request = { player: "one", track: "one", url: "file:///cover.png" };
+    assert.equal(colors.currentArtworkHue(null, null), "transparent");
+    assert.equal(colors.currentArtworkHue(request, null), "transparent");
+    const neutralPixels = new Uint8ClampedArray([0, 0, 0, 255, 198, 198, 198, 255]);
+    assert.equal(colors.artworkHue(neutralPixels), "transparent");
+    assert.equal(colors.effectiveHue("auto", "emerald", "transparent"), "transparent");
+});
+
+test("samples cannot carry over between tracks, sources, or replacement requests", () => {
+    const original = { player: "one", track: "one", url: "file:///cover.png" };
+    const result = { request: original, hue: "#cf2225" };
+    assert.equal(colors.currentArtworkHue(original, result), "#cf2225");
+    for (const other of [
+        { ...original, track: "two" }, { ...original, player: "two" },
+        { ...original, url: "file:///next.png" }, { ...original }, null,
+    ]) {
+        assert.equal(colors.currentArtworkHue(other, result), "transparent");
+    }
+});
+
+test("restore the mode independently and return to the saved swatch or custom hue", () => {
+    for (const manual of ["emerald", "#B10ABC"]) {
+        const stored = JSON.parse(JSON.stringify({ glassColorMode: "auto", glassColor: manual }));
+        const mode = colors.savedMode(stored.glassColorMode);
+        const choice = colors.savedChoice(stored.glassColor);
+        assert.equal(mode, "auto");
+        assert.equal(colors.effectiveHue(mode, choice, "#cc3322"), "#cc3322");
+        assert.equal(colors.effectiveHue("manual", choice, "#cc3322"),
+                     manual === "emerald" ? "#34d399" : "#b10abc");
+    }
+    assert.equal(colors.savedMode(undefined), "manual");
+    assert.equal(colors.savedMode("unexpected"), "manual");
+});

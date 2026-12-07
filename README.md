@@ -21,15 +21,21 @@ still blurs and the edge stays straight. **50%** is the original bend and
 100% bends the edge farther. Liquidness previews during a drag and saves on
 release, separately from Transparency.
 
-**Glass color** defaults to Neutral. Choose Emerald or enter six RGB hex
-digits, with an optional leading `#`, and press Enter or **Apply color**.
-An invalid entry leaves the current color active. A valid choice saves
-immediately and adds a hue to the card and the area around the artwork.
+**Glass color** starts in Manual with Neutral selected. Choose Emerald or
+enter six RGB hex digits, with an optional leading `#`, and press Enter or
+**Apply color**. An invalid entry leaves the current manual color active.
+
+Choose **Auto** to use a hue sampled from the current cover while the popup
+is open. Missing, failed, or colorless artwork uses Neutral. The sampler
+only uses artwork already loaded for display. It takes a small local
+snapshot and discards results from previous tracks. Switching back to
+Manual restores the saved swatch or hex. The mode and manual choice save
+separately.
 
 **Color Intensity** starts at **50%**, which matches the Stage 5 tint. Drag to
 preview the glass and artwork surround and release to save the strength.
-At 0% an Emerald or custom choice looks neutral, while Neutral stays neutral
-at every setting. Switching swatches keeps the saved intensity.
+At 0% both Auto and Manual look neutral. Neutral stays neutral at every
+setting. Switching modes or swatches keeps the saved intensity.
 
 Compare Neutral and Emerald over a bright page and a dark terminal. The
 cover, title, and seek controls should stay sharp and readable. Move a
@@ -48,6 +54,13 @@ and seek thumb stayed readable, sampled cover pixels matched across the
 three values, and changing swatches preserved 100% intensity. The 0% preview
 matched Neutral while the pointer was held. The saved 100% setting and its
 rendered tint returned after a shell restart.
+
+On the installed popup, a controllable MPRIS session supplied the actual
+Jazz Noir thumbnail and then a blue cover. The sampled glass pixel changed
+from neutral gray to red, then blue. Missing and failed art restored gray,
+including after rapid track changes. Sampled cover pixels matched between
+Manual and Auto. Switching back to Manual restored saved Emerald. Auto and
+the red tint returned after a shell restart. [Just One More Drink — Jazz Noir](https://www.youtube.com/watch?v=7gtIh5dF9Xk)
 
 Run the focused color checks with `node --test tests/glass-colors.mjs`.
 

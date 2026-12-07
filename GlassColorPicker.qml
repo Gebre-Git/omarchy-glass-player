@@ -10,17 +10,22 @@ Column {
   id: root
 
   required property string choice
+  required property string mode
   required property color foreground
-  readonly property list<Item> focusItems: [neutral, emerald, hexField, applyButton]
+  readonly property bool isManual: mode === "manual"
+  readonly property list<Item> focusItems: isManual
+    ? [manualMode, autoMode, neutral, emerald, hexField, applyButton] : [manualMode, autoMode]
   property bool invalidHex: false
   signal chosen(string choice)
+  signal modeChosen(string mode)
 
   onChoiceChanged: invalidHex = false
+  onModeChanged: invalidHex = false
 
   function submitCustom() {
     const hex = Colors.customHex(hexField.text)
     invalidHex = hex === ""
-    if (!invalidHex) chosen(hex)
+    if (isManual && !invalidHex) chosen(hex)
   }
 
   objectName: "glassColorPicker"
@@ -79,6 +84,28 @@ Column {
     spacing: root.spacing
 
     Swatch {
+      id: manualMode
+      objectName: "glassColorManualMode"
+      text: strings.t("appearance.colorManual")
+      sampleColor: "transparent"
+      checked: root.isManual
+      onClicked: root.modeChosen("manual")
+    }
+    Swatch {
+      id: autoMode
+      objectName: "glassColorAutoMode"
+      text: strings.t("appearance.colorAuto")
+      sampleColor: "transparent"
+      checked: !root.isManual
+      onClicked: root.modeChosen("auto")
+    }
+  }
+
+  Row {
+    visible: root.isManual
+    spacing: root.spacing
+
+    Swatch {
       id: neutral
       objectName: "glassColorNeutral"
       text: strings.t("appearance.neutral")
@@ -97,6 +124,7 @@ Column {
   }
 
   Row {
+    visible: root.isManual
     width: parent.width
     spacing: root.spacing
 
@@ -143,7 +171,7 @@ Column {
   Text {
     id: errorLabel
     objectName: "glassColorError"
-    visible: root.invalidHex
+    visible: root.isManual && root.invalidHex
     width: parent.width
     wrapMode: Text.Wrap
     text: strings.t("appearance.invalidHex")

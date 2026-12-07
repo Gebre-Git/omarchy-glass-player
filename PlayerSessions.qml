@@ -19,6 +19,8 @@ Item {
   required property bool liquidnessAvailable
   required property color glassHue
   required property string glassColorChoice
+  required property string glassColorMode
+  signal glassColorModeChosen(string mode)
   required property int colorIntensity
   signal colorIntensityPreview(int value)
   signal colorIntensityCommitted()
@@ -27,6 +29,7 @@ Item {
   signal transparencyCommitted()
   signal liquidnessPreview(int value)
   signal liquidnessCommitted()
+  readonly property string sampledArtworkHue: nowPlaying.sampledArtworkHue
   readonly property Item transportFocus: nowPlaying.transportFocus
   readonly property Item initialFocus: transportFocus ?? appearanceButton
 
@@ -166,6 +169,7 @@ Item {
       width: header.width
       player: root.selectedPlayer
       active: root.panelOpen
+      sampleArtwork: root.glassColorMode === "auto"
       sourceName: player ? root.playerName(player) : ""
       foreground: root.foreground
       glassHue: root.glassHue
@@ -466,6 +470,8 @@ Item {
       id: colorPicker
       width: parent.width
       choice: root.glassColorChoice
+      mode: root.glassColorMode
+      onModeChosen: mode => root.glassColorModeChosen(mode)
       foreground: root.foreground
       onChosen: choice => root.glassColorChosen(choice)
     }

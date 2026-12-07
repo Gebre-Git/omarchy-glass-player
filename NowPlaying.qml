@@ -5,12 +5,14 @@ import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
 import "." as Plugin
+import "GlassColors.js" as Colors
 
 Column {
   id: root
 
   required property MprisPlayer player
   required property bool active
+  required property bool sampleArtwork
   required property string sourceName
   required property color foreground
   required property color glassHue
@@ -26,6 +28,12 @@ Column {
   readonly property bool canTogglePlayback: transportPlaying ? canPause : canPlay
 
   readonly property string artworkUrl: active && player ? localArtwork(player.trackArtUrl) : ""
+  // New snapshots invalidate pending samples even if a player reuses its URL.
+  readonly property var artworkRequest: artworkUrl && player ? {
+    player: player, track: player.uniqueId, url: artworkUrl
+  } : null
+  readonly property string sampledArtworkHue: Colors.currentArtworkHue(artworkRequest,
+    banner.ready ? banner.currentImage.hueResult : null)
   readonly property string artistName: player ? player.trackArtist.trim() || player.trackAlbumArtist.trim() : ""
 
   readonly property real duration: player?.lengthSupported && Number.isFinite(player.length) && player.length > 0
@@ -117,6 +125,69 @@ Column {
     elide: Text.ElideRight
   }
 
+  component CoverImage: Image {
+    id: cover
+
+    required property var modelData
+    property var hueResult: null
+
+    anchors.fill: parent
+    anchors.margins: Style.space(3)
+    source: modelData.url
+    visible: status === Image.Ready && !!root.artworkRequest
+      && modelData.player === root.artworkRequest.player
+      && modelData.track === root.artworkRequest.track && modelData.url === root.artworkRequest.url
+    asynchronous: true
+    retainWhileLoading: false
+    cache: false
+    fillMode: Image.PreserveAspectFit
+    sourceSize: Qt.size(width * 2, height * 2)
+
+    Canvas {
+      id: sampler
+
+      width: 32
+      height: 32
+      opacity: 0
+
+      property var grabResult: null
+      property bool grabbing: false
+      readonly property bool readyToSample: available && root.sampleArtwork
+        && cover === banner.currentImage && cover.visible && !cover.hueResult
+
+      onReadyToSampleChanged: if (readyToSample) beginSample()
+      onImageLoaded: readSample()
+
+      function beginSample() {
+        if (grabbing || grabResult) return
+        const request = root.artworkRequest
+        grabbing = true
+        if (!cover.grabToImage(result => {
+          grabbing = false
+          if (!readyToSample || request !== root.artworkRequest) return
+          grabResult = result
+          loadImage(result.url)
+          readSample()
+        }, Qt.size(width, height))) {
+          grabbing = false
+        }
+      }
+
+      function readSample() {
+        if (!grabResult) return
+        const url = grabResult.url
+        if (readyToSample && isImageLoaded(url)) {
+          const pixels = getContext("2d").createImageData(String(url)).data
+          cover.hueResult = { request: root.artworkRequest, hue: Colors.artworkHue(pixels) }
+        } else if (readyToSample && isImageLoading(url)) {
+          return
+        }
+        unloadImage(url)
+        grabResult = null
+      }
+    }
+  }
+
   Row {
     id: hero
 
@@ -127,7 +198,7 @@ Column {
       id: banner
 
       objectName: "nowPlayingArtwork"
-      property Image currentImage: null
+      property CoverImage currentImage: null
       readonly property bool ready: currentImage?.visible ?? false
 
       width: Style.space(88)
@@ -150,28 +221,10 @@ Column {
       }
 
       Repeater {
-        // Each request belongs to a player and track, even if the new track
-        // publishes the same file URL. Old delegates cannot paint new tracks.
-        model: root.artworkUrl ? [{
-          player: root.player, track: root.player.uniqueId, url: root.artworkUrl
-        }] : []
+        model: root.artworkRequest ? [root.artworkRequest] : []
+        delegate: CoverImage {}
 
-        delegate: Image {
-          required property var modelData
-
-          anchors.fill: parent
-          anchors.margins: Style.space(3)
-          source: modelData.url
-          visible: status === Image.Ready && !!root.player && modelData.player === root.player
-                   && modelData.track === root.player.uniqueId && modelData.url === root.artworkUrl
-          asynchronous: true
-          retainWhileLoading: false
-          cache: false
-          fillMode: Image.PreserveAspectFit
-          sourceSize: Qt.size(width * 2, height * 2)
-        }
-
-        onItemAdded: function(index, item) { banner.currentImage = item as Image }
+        onItemAdded: function(index, item) { banner.currentImage = item as CoverImage }
         onItemRemoved: function(index, item) {
           if (banner.currentImage === item) banner.currentImage = null
         }

@@ -38,6 +38,8 @@
   "appearance.liquidnessValue": "Liquidness · %1%",
   "appearance.liquidnessUnavailable": "Liquidness requires the Hyprglass layer control",
   "appearance.color": "Glass color",
+  "appearance.colorManual": "Manual",
+  "appearance.colorAuto": "Auto",
   "appearance.neutral": "Neutral",
   "appearance.emerald": "Emerald",
   "appearance.customHex": "Custom color hex code",
