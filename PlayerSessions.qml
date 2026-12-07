@@ -129,37 +129,46 @@ Item {
     width: root.width
     spacing: root.sectionSpacing
 
-    Row {
-      width: parent.width
-      spacing: Style.space(8)
-
-      DiagnosticText {
-        objectName: "selectionSummary"
-        anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(0, parent.width - sourceToggle.width - parent.spacing)
-        wrapMode: Text.NoWrap
-        maximumLineCount: 1
-        text: {
-          const player = root.selectedPlayer
-          if (!player) return strings.t("selection.autoEmpty")
-          const key = root.selection.automatic ? "selection.autoFollowing" : "selection.pinned"
-          return strings.t(key).arg(root.playerName(player))
-        }
+    Button {
+      id: sourceToggle
+      objectName: "selectionSummary"
+      parent: nowPlaying.sourceSlot
+      anchors.right: parent.right
+      width: Math.min(implicitWidth, parent.width)
+      implicitHeight: Style.space(28)
+      leftPadding: Style.space(10)
+      rightPadding: leftPadding
+      focusPolicy: Qt.StrongFocus
+      hoverEnabled: true
+      Accessible.name: text
+      text: {
+        const player = root.selectedPlayer
+        if (!player) return strings.t("selection.autoEmpty")
+        const key = root.selection.automatic ? "selection.autoFollowing" : "selection.pinned"
+        return strings.t(key).arg(root.playerName(player))
       }
 
-      Ui.Button {
-        id: sourceToggle
-        objectName: "sourceToggle"
-        width: Math.min(implicitWidth, parent.width / 2)
-        text: strings.t(root.chooserOpen ? "selection.hideSources" : "selection.sources")
-        foreground: root.foreground
-        bordered: true
-        focusable: true
-        selected: root.chooserOpen
-        onClicked: {
-          root.chooserOpen = !root.chooserOpen
-          if (root.chooserOpen) root.appearanceOpen = false
-        }
+      contentItem: Text {
+        text: sourceToggle.text + "  ⌄"
+        textFormat: Text.PlainText
+        color: root.foreground
+        font.family: "sans-serif"
+        font.pixelSize: Style.space(12)
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+      }
+
+      background: Rectangle {
+        radius: height / 2
+        color: sourceToggle.pressed || root.chooserOpen ? "#38ffffff"
+          : sourceToggle.hovered ? "#2cffffff" : "#1affffff"
+        border.width: 1
+        border.color: sourceToggle.activeFocus ? root.foreground : "#48ffffff"
+      }
+
+      onClicked: {
+        root.chooserOpen = !root.chooserOpen
+        if (root.chooserOpen) root.appearanceOpen = false
       }
     }
 

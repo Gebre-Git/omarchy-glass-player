@@ -17,6 +17,7 @@ Column {
   required property color foreground
   required property color glassHue
   required property int colorIntensity
+  property alias sourceSlot: sourceRow
 
   readonly property bool transportPlaying: player?.isPlaying ?? false
   readonly property bool canPlay: player?.canPlay ?? false
@@ -120,7 +121,7 @@ Column {
     width: parent.width
     textFormat: Text.PlainText
     color: root.foreground
-    font.family: Style.fontFamily
+    font.family: "sans-serif"
     font.pixelSize: Style.fontBaseSize
     elide: Text.ElideRight
   }
@@ -201,7 +202,7 @@ Column {
       property CoverImage currentImage: null
       readonly property bool ready: currentImage?.visible ?? false
 
-      width: Style.space(88)
+      width: Style.space(96)
       height: width
       radius: Style.space(8)
       visible: !!root.player
@@ -234,15 +235,23 @@ Column {
     Column {
       anchors.verticalCenter: parent.verticalCenter
       width: Math.max(0, hero.width - (root.player ? banner.width + hero.spacing : 0))
-      spacing: Style.space(3)
+      spacing: Style.space(4)
+
+      Item {
+        id: sourceRow
+        width: parent.width
+        height: childrenRect.height
+      }
 
       TrackText {
         objectName: "nowPlayingTitle"
         text: root.player
           ? root.player.trackTitle.trim() || strings.t("nowPlaying.unknownTitle")
           : strings.t("nowPlaying.noPlayer")
-        font.pixelSize: Style.fontBaseSize + Style.space(3)
-        font.bold: true
+        font.pixelSize: Style.space(21)
+        font.weight: Font.DemiBold
+        lineHeightMode: Text.FixedHeight
+        lineHeight: Style.space(21)
         wrapMode: Text.Wrap
         maximumLineCount: 2
       }
@@ -251,12 +260,8 @@ Column {
         objectName: "nowPlayingArtist"
         visible: root.artistName !== ""
         text: root.artistName
-      }
-
-      TrackText {
-        objectName: "nowPlayingSource"
-        visible: !!root.player
-        text: root.sourceName
+        color: "#d0d0d0"
+        font.pixelSize: Style.space(13)
       }
     }
   }
