@@ -368,7 +368,7 @@ Column {
 
   Row {
     anchors.horizontalCenter: parent.horizontalCenter
-    spacing: Style.space(12)
+    spacing: Style.space(16)
     visible: !!root.player
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
