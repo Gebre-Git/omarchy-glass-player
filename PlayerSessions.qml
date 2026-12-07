@@ -168,6 +168,7 @@ Item {
       width: header.width
       player: root.selectedPlayer
       active: root.panelOpen
+      sampleArtwork: root.glassColorMode === "auto"
       sourceName: player ? root.playerName(player) : ""
       foreground: root.foreground
       glassHue: root.glassHue
