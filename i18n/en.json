@@ -14,7 +14,7 @@
   "sessions.timeline": "Position: %1 · Duration: %2 · Player volume: %3",
   "sessions.seconds": "%1 s",
   "sessions.percent": "%1%",
-  "selection.sources": "Sources",
+  "selection.sourceTooltip": "Sources · %1",
   "selection.hideSources": "Hide sources",
   "selection.auto": "Auto",
   "selection.autoEmpty": "Auto · No selected player",

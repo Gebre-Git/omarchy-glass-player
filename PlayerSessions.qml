@@ -39,7 +39,7 @@ Item {
   objectName: "playerSessions"
   readonly property int sectionSpacing: Style.space(8)
   readonly property int chooserHeight: chooserOpen
-    ? Style.space(8) + autoMode.height + Math.min(rows.implicitHeight, Style.space(134)) : 0
+    ? Style.space(8) + chooserHeader.height + Math.min(rows.implicitHeight, Style.space(134)) : 0
   property bool chooserOpen: false
   property bool appearanceOpen: false
 
@@ -135,16 +135,13 @@ Item {
 
     Button {
       id: sourceToggle
-      objectName: "selectionSummary"
+      objectName: "sourceToggle"
       parent: nowPlaying.sourceSlot
-      anchors.right: parent.right
-      width: Math.min(implicitWidth, parent.width)
-      implicitHeight: Style.space(28)
-      leftPadding: Style.space(10)
-      rightPadding: leftPadding
+      anchors.fill: parent
+      padding: 0
       focusPolicy: Qt.StrongFocus
       hoverEnabled: true
-      Accessible.name: text
+      Accessible.name: strings.t("selection.sourceTooltip").arg(text)
       text: {
         const player = root.selectedPlayer
         if (!player) return strings.t("selection.autoEmpty")
@@ -152,22 +149,44 @@ Item {
         return strings.t(key).arg(root.playerName(player))
       }
 
-      contentItem: Text {
-        text: sourceToggle.text + "  ⌄"
-        textFormat: Text.PlainText
-        color: root.foreground
-        font.family: "sans-serif"
-        font.pixelSize: Style.space(12)
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+      contentItem: Item {
+        Row {
+          anchors.centerIn: parent
+          spacing: Style.space(3)
+
+          Repeater {
+            model: [8, 16, 24, 16, 8]
+
+            Rectangle {
+              required property int modelData
+              anchors.verticalCenter: parent.verticalCenter
+              width: Style.space(3)
+              height: Style.space(modelData)
+              radius: width / 2
+              color: root.foreground
+            }
+          }
+        }
       }
 
       background: Rectangle {
         radius: height / 2
-        color: sourceToggle.pressed || root.chooserOpen ? "#38ffffff"
-          : sourceToggle.hovered ? "#2cffffff" : "#1affffff"
-        border.width: 1
-        border.color: sourceToggle.activeFocus ? root.foreground : "#48ffffff"
+        color: sourceToggle.pressed || root.chooserOpen ? "#30ffffff"
+          : sourceToggle.hovered ? "#20ffffff" : "transparent"
+        border.width: sourceToggle.activeFocus ? 1 : 0
+        border.color: root.foreground
+      }
+
+      ToolTip {
+        id: sourceHint
+        visible: sourceToggle.hovered
+        delay: 450
+        text: sourceToggle.text
+        contentItem: Text {
+          text: sourceHint.text
+          textFormat: Text.PlainText
+          color: sourceHint.palette.toolTipText
+        }
       }
 
       onClicked: {
@@ -190,27 +209,40 @@ Item {
     }
   }
 
-  Ui.Button {
-    id: autoMode
+  Row {
+    id: chooserHeader
 
-    objectName: "autoMode"
+    width: root.width
     anchors.top: header.bottom
     anchors.topMargin: root.sectionSpacing
+    spacing: root.sectionSpacing
     visible: root.chooserOpen
-    text: strings.t("selection.auto")
-    foreground: root.foreground
-    focusable: true
-    selected: root.selection.automatic
-    onClicked: {
-      root.selection.followAutomatically()
-      if (root.chooserOpen) root.dismissChooser()
+
+    DiagnosticText {
+      objectName: "selectionSummary"
+      anchors.verticalCenter: parent.verticalCenter
+      width: Math.max(0, parent.width - autoMode.width - parent.spacing)
+      text: sourceToggle.text
+    }
+
+    Ui.Button {
+      id: autoMode
+      objectName: "autoMode"
+      text: strings.t("selection.auto")
+      foreground: root.foreground
+      focusable: true
+      selected: root.selection.automatic
+      onClicked: {
+        root.selection.followAutomatically()
+        root.dismissChooser()
+      }
     }
   }
 
   Flickable {
     objectName: "sourceChooser"
     visible: root.chooserOpen
-    anchors.top: autoMode.bottom
+    anchors.top: chooserHeader.bottom
     anchors.topMargin: Style.space(8)
     anchors.bottom: footer.top
     anchors.bottomMargin: root.sectionSpacing

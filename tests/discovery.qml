@@ -169,7 +169,7 @@ ShellRoot {
     function snapshot(): string {
       const chooser = root.findItem(widget, "sourceChooser")
       const rows = chooser.contentItem.children[0].children
-      const summary = root.findItem(widget, "selectionSummary")
+      const summary = root.findItem(widget, "sourceToggle")
       const result = {
         empty: "", players: {}, summary: summary.visible ? summary.text : "",
         popupOpen: widget.opened, automatic: widget.selection.automatic,
