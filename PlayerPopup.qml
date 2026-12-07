@@ -23,6 +23,8 @@ Panel {
   signal transparencyCommitted(int value)
 
   required property string glassColorChoice
+  required property string glassColorMode
+  signal glassColorModeChosen(string mode)
   signal glassColorChosen(string choice)
   readonly property color glassHue: Colors.hue(glassColorChoice)
   required property int savedColorIntensity
@@ -145,6 +147,8 @@ Panel {
         liquidness: root.liquidness
         liquidnessAvailable: root.liquidnessAvailable
         glassColorChoice: root.glassColorChoice
+        glassColorMode: root.glassColorMode
+        onGlassColorModeChosen: mode => root.glassColorModeChosen(mode)
         glassHue: root.glassHue
         colorIntensity: root.colorIntensity
         onColorIntensityPreview: value => root.previewColorIntensity = value

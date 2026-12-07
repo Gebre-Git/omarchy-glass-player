@@ -26,3 +26,7 @@ function glassTintAmount(intensity, peakChannel, minimumAlpha) {
     const maximum = Math.min(2 * original, minimumAlpha / peakChannel);
     return original + (maximum - original) * (intensity - 50) / 50;
 }
+
+function savedMode(value) {
+    return value === "auto" ? "auto" : "manual";
+}

@@ -19,6 +19,8 @@ Item {
   required property bool liquidnessAvailable
   required property color glassHue
   required property string glassColorChoice
+  required property string glassColorMode
+  signal glassColorModeChosen(string mode)
   required property int colorIntensity
   signal colorIntensityPreview(int value)
   signal colorIntensityCommitted()
@@ -466,6 +468,8 @@ Item {
       id: colorPicker
       width: parent.width
       choice: root.glassColorChoice
+      mode: root.glassColorMode
+      onModeChosen: mode => root.glassColorModeChosen(mode)
       foreground: root.foreground
       onChosen: choice => root.glassColorChosen(choice)
     }
