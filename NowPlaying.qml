@@ -312,43 +312,48 @@ Column {
     }
   }
 
-  Column {
+  Item {
     width: root.width
-    spacing: 0
+    implicitHeight: timeline.visible ? timeline.implicitHeight : elapsedLabel.implicitHeight
     visible: root.hasElapsed || root.hasDuration
 
-    Item {
-      width: parent.width
-      implicitHeight: elapsedLabel.implicitHeight
+    readonly property int timeWidth: Style.space(63)
+    readonly property int gap: Style.space(8)
 
-      TrackText {
-        id: elapsedLabel
-        objectName: "nowPlayingElapsed"
-        anchors.left: parent.left
-        anchors.leftMargin: timeline.railInset
-        width: parent.width / 2 - timeline.railInset
-        font.pixelSize: Style.space(12)
-        font.weight: Font.Medium
-        text: root.hasElapsed
-          ? root.formatTime(root.hasDuration ? timeline.shown : root.elapsed)
-          : strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration))
-      }
+    TrackText {
+      id: elapsedLabel
+      objectName: "nowPlayingElapsed"
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: timeline.visible ? parent.timeWidth : parent.width
+      horizontalAlignment: timeline.visible ? Text.AlignRight : Text.AlignLeft
+      font.pixelSize: Style.space(14)
+      font.features: ({ tnum: 1 })
+      text: root.hasElapsed
+        ? root.formatTime(root.hasDuration ? timeline.shown : root.elapsed)
+        : strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration))
+    }
 
-      TrackText {
-        objectName: "nowPlayingRemaining"
-        anchors.right: parent.right
-        anchors.rightMargin: timeline.railInset
-        width: parent.width / 2 - timeline.railInset
-        font.pixelSize: Style.space(12)
-        horizontalAlignment: Text.AlignRight
-        visible: timeline.hasProgress
-        text: visible ? strings.t("nowPlaying.remainingCompact").arg(root.formatTime(timeline.remaining)) : ""
-      }
+    TrackText {
+      id: durationLabel
+      objectName: "nowPlayingDuration"
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      width: parent.timeWidth
+      horizontalAlignment: Text.AlignLeft
+      font.pixelSize: Style.space(14)
+      font.features: ({ tnum: 1 })
+      visible: timeline.hasProgress
+      text: root.hasDuration ? root.formatTime(root.duration) : ""
     }
 
     Plugin.SeekTimeline {
       id: timeline
-      width: parent.width
+      anchors.left: elapsedLabel.right
+      anchors.right: durationLabel.left
+      anchors.leftMargin: parent.gap
+      anchors.rightMargin: parent.gap
+      anchors.verticalCenter: parent.verticalCenter
       player: root.player
       panelOpen: root.active
       elapsed: root.elapsed
@@ -356,7 +361,7 @@ Column {
       foreground: root.foreground
       accessibleLabel: hasProgress
         ? strings.t("nowPlaying.timeline").arg(elapsedLabel.text)
-          .arg(root.formatTime(duration)).arg(root.formatTime(remaining))
+          .arg(durationLabel.text).arg(root.formatTime(remaining))
         : elapsedLabel.text
     }
   }

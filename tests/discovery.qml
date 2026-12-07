@@ -151,7 +151,7 @@ ShellRoot {
         elapsed: view.elapsed,
         time: progress.accessibleLabel,
         elapsedLabel: root.findItem(view, "nowPlayingElapsed").text,
-        remainingLabel: root.findItem(view, "nowPlayingRemaining").text,
+        durationLabel: root.findItem(view, "nowPlayingDuration").text,
         progress: progress.visible ? progress.position : null,
         seekAvailable: progress.seekAvailable,
         preview: progress.preview,
