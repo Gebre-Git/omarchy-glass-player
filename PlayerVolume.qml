@@ -28,6 +28,7 @@ Column {
     return reading && reading.cached === player.volume ? reading.value : player.volume
   }
   readonly property real shown: Number.isFinite(preview) ? preview : actual
+  readonly property Item focusControl: control
   readonly property string label: strings.t("volume.label")
   readonly property string explanation: backend === "mpris" ? strings.t("volume.native")
     : backend === "stream" ? strings.t("volume.stream")
@@ -135,6 +136,16 @@ Column {
     return Math.round((control.mirrored ? 1 - fraction : fraction) * 100) / 100
   }
 
+  function stepVolume(delta: real) {
+    if (!adjustable || heldPlayer) return
+    const current = Math.min(1, actual)
+    const level = Math.max(0, Math.min(1, current + delta))
+    if (level === current) return
+    const x = rail.x + rail.width * (control.mirrored ? 1 - level : level)
+    startGesture(x)
+    releaseGesture(x)
+  }
+
   function startGesture(x: real) {
     if (!adjustable) return
     cancelConfirmation()
@@ -225,9 +236,9 @@ Column {
 
   Text {
     width: parent.width
-    color: root.foreground
-    font.family: Style.fontFamily
-    font.pixelSize: Style.fontBaseSize
+    color: "#d0d0d0"
+    font.family: "sans-serif"
+    font.pixelSize: Style.space(12)
     textFormat: Text.PlainText
     text: root.validVolume(root.shown)
       ? strings.t("volume.percent").arg(root.label).arg(Math.round(root.shown * 100))
@@ -241,10 +252,17 @@ Column {
     readonly property real fraction: root.validVolume(root.shown) ? Math.min(1, root.shown) : 0
 
     width: parent.width
-    height: Style.space(20)
+    height: Style.space(26)
+    activeFocusOnTab: root.adjustable
+    Keys.onLeftPressed: root.stepVolume(control.mirrored ? 0.05 : -0.05)
+    Keys.onRightPressed: root.stepVolume(control.mirrored ? -0.05 : 0.05)
+    Keys.onDownPressed: root.stepVolume(-0.05)
+    Keys.onUpPressed: root.stepVolume(0.05)
     Accessible.role: Accessible.Slider
     Accessible.name: root.label
     Accessible.description: root.explanation
+    Accessible.onIncreaseAction: root.stepVolume(0.05)
+    Accessible.onDecreaseAction: root.stepVolume(-0.05)
     ToolTip.text: root.explanation
     ToolTip.visible: hover.hovered
     ToolTip.delay: 400
@@ -253,32 +271,34 @@ Column {
 
     Rectangle {
       id: rail
-      x: thumb.width / 2
+      x: Style.space(6)
       width: Math.max(0, parent.width - x * 2)
       anchors.verticalCenter: parent.verticalCenter
-      height: Style.space(5)
+      height: Style.space(3)
       radius: height / 2
-      color: Style.selectedFillFor(root.foreground, Commons.Color.accent)
+      color: "#65b0b0b0"
 
       Rectangle {
         x: control.mirrored ? parent.width - width : 0
         width: parent.width * control.fraction
         height: parent.height
         radius: height / 2
-        color: Commons.Color.accent
+        color: "#c1c7cd"
         opacity: root.adjustable ? 1 : 0.35
       }
     }
 
     Rectangle {
       id: thumb
-      width: Style.space(12)
+      width: Style.space(control.activeFocus || hover.hovered ? 12 : 9)
       height: width
       radius: width / 2
       x: rail.x + rail.width * (control.mirrored ? 1 - control.fraction : control.fraction) - width / 2
       anchors.verticalCenter: parent.verticalCenter
-      color: Commons.Color.accent
+      color: "#c1c7cd"
       opacity: root.adjustable ? 1 : 0.35
+      border.width: control.activeFocus ? 2 : 0
+      border.color: "#ffffff"
     }
 
     MouseArea {
@@ -286,7 +306,10 @@ Column {
       enabled: root.adjustable
       preventStealing: true
       cursorShape: Qt.PointingHandCursor
-      onPressed: function(mouse) { root.startGesture(mouse.x) }
+      onPressed: function(mouse) {
+        control.forceActiveFocus()
+        root.startGesture(mouse.x)
+      }
       onPositionChanged: function(mouse) { root.updateGesture(mouse.x) }
       onReleased: function(mouse) { root.releaseGesture(mouse.x) }
       onCanceled: root.cancelGesture()

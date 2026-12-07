@@ -61,7 +61,10 @@ Item {
   }
 
   function navigateAppearance(direction: int): bool {
-    const items = [appearanceButton]
+    const items = [sourceToggle]
+    if (chooserOpen) items.push(autoMode)
+    if (playerVolume.adjustable) items.push(playerVolume.focusControl)
+    items.push(appearanceButton)
     if (appearanceOpen) {
       items.push(transparencySlider)
       if (liquidnessSlider.enabled) items.push(liquidnessSlider)
@@ -364,10 +367,14 @@ Item {
       objectName: "appearanceButton"
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
+      width: Style.space(40)
+      height: width
+      radius: width / 2
       iconText: "󰒓"
       tooltipText: strings.t("appearance.heading")
       foreground: root.foreground
-      bordered: true
+      accent: root.foreground
+      background: "#1affffff"
       focusable: true
       Accessible.role: Accessible.Button
       Accessible.name: tooltipText
