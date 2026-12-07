@@ -26,7 +26,8 @@ Panel {
   required property string glassColorMode
   signal glassColorModeChosen(string mode)
   signal glassColorChosen(string choice)
-  readonly property color glassHue: Colors.hue(glassColorChoice)
+  readonly property color glassHue: Colors.effectiveHue(glassColorMode, glassColorChoice,
+    sessions.sampledArtworkHue)
   required property int savedColorIntensity
   property int previewColorIntensity: -1
   readonly property int colorIntensity: previewColorIntensity < 0 ? savedColorIntensity : previewColorIntensity

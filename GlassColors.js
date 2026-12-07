@@ -67,3 +67,7 @@ function artworkHue(pixels) {
 function currentArtworkHue(request, result) {
     return request && result?.request === request ? result.hue : "transparent";
 }
+
+function effectiveHue(mode, manualChoice, sampledHue) {
+    return mode === "auto" ? sampledHue : hue(manualChoice);
+}

@@ -29,6 +29,7 @@ Item {
   signal transparencyCommitted()
   signal liquidnessPreview(int value)
   signal liquidnessCommitted()
+  readonly property string sampledArtworkHue: nowPlaying.sampledArtworkHue
   readonly property Item transportFocus: nowPlaying.transportFocus
   readonly property Item initialFocus: transportFocus ?? appearanceButton
 
