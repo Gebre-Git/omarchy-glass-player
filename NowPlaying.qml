@@ -317,7 +317,7 @@ Column {
 
   Row {
     anchors.horizontalCenter: parent.horizontalCenter
-    spacing: Style.space(6)
+    spacing: Style.space(12)
     visible: !!root.player
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
@@ -325,12 +325,13 @@ Column {
     Plugin.TransportButton {
       id: previous
 
+      anchors.verticalCenter: parent.verticalCenter
+      KeyNavigation.right: playPause
       objectName: "transportPrevious"
       player: root.player
       foreground: root.foreground
       enabled: root.active && root.canPrevious
       operation: "previous"
-      glyph: "⏮︎"
       text: strings.t("transport.previous")
       onActivated: function(target, operation) { root.sendTransport(target, operation) }
     }
@@ -343,7 +344,6 @@ Column {
       foreground: root.foreground
       enabled: root.active && root.canTogglePlayback
       operation: root.transportPlaying ? "pause" : "play"
-      glyph: root.transportPlaying ? "⏸︎" : "▶︎"
       text: strings.t(root.transportPlaying ? "transport.pause" : "transport.play")
       KeyNavigation.left: previous
       KeyNavigation.right: next
@@ -353,12 +353,13 @@ Column {
     Plugin.TransportButton {
       id: next
 
+      anchors.verticalCenter: parent.verticalCenter
+      KeyNavigation.left: playPause
       objectName: "transportNext"
       player: root.player
       foreground: root.foreground
       enabled: root.active && root.canNext
       operation: "next"
-      glyph: "⏭︎"
       text: strings.t("transport.next")
       onActivated: function(target, operation) { root.sendTransport(target, operation) }
     }

@@ -62,7 +62,7 @@ ShellRoot {
           enabled: button.enabled,
           label: button.Accessible.name,
           tooltip: button.ToolTip.text,
-          glyph: button.glyph,
+          operation: button.operation,
           held: button.pressed || button.heldKey !== 0,
         }
       }
