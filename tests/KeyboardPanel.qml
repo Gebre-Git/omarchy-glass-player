@@ -9,6 +9,7 @@ Item {
   property bool open
   property bool centerOnBar
   property Item focusTarget
+  property var borderSpec
   property int padding
   property int contentWidth
   property int contentHeight
@@ -16,6 +17,7 @@ Item {
   width: contentWidth
   height: contentHeight
   visible: open
+  onOpenChanged: if (open) Qt.callLater(() => focusTarget?.forceActiveFocus())
 
   // Match the native card's input shield so a click on disabled content
   // cannot reach the bar icon behind the stand-in.

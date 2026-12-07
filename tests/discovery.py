@@ -940,6 +940,7 @@ def verify_player_volume(config, launch):
     with launch():
         wait_for(config, "both paused volume fixtures are discovered", lambda state:
                  set(state["players"]) == {CHROMIUM_A, CHROMIUM_B})
+        assert shell_call(config, "clickControl", "settingsButton").stdout.strip() == "true"
         choose(CHROMIUM_B)
         wait("selecting a boosted player preserves 125%", lambda state:
              state["id"] == CHROMIUM_B and state["actual"] == 1.25)
@@ -1008,7 +1009,44 @@ def verify_player_volume(config, launch):
     print("PASS: volume routing never wrote master, playback, seek, or the other session", flush=True)
 
 
-def main():
+def verify_refined_controls(config, launch):
+    first = on_bus(Fixture, FIRST, True, "Paused", "Refinement fixture")
+    players = (first,)
+
+    def call(method, *args):
+        result = shell_call(config, method, *args)
+        assert result.returncode == 0, result
+        return json.loads(result.stdout)
+
+    try:
+        with launch():
+            wait_for(config, "refinement fixture is visible", lambda state: FIRST in state["players"])
+            closed = call("sections")
+            assert not closed["settings"] and not closed["volumeVisible"]
+            assert closed["timesInline"] and closed["duration"] == "1:00" and closed["hitHeight"] >= 44
+
+            assert call("clickControl", "sourceToggle")
+            assert call("sections")["chooser"]
+            assert_commands(players)
+            assert call("clickControl", FIRST)
+            assert call("sections")["pinned"] and call("sections")["selected"] == FIRST
+            assert not call("sections")["chooser"]
+            assert_commands(players)
+
+            assert call("clickControl", "settingsButton")
+            assert call("sections")["volumeAdjustable"]
+            assert_commands(players)
+            assert call("key", "tab") and call("sections")["volumeFocused"]
+            assert call("key", "right")
+            assert_commands(players, (FIRST, "Set"))
+            assert call("key", "escape")
+            assert call("sections")["open"] and not call("sections")["volumeVisible"]
+            assert_commands(players, (FIRST, "Set"))
+    finally:
+        on_bus(first.close)
+
+
+def main(refinement_only=False):
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
     thread = threading.Thread(target=loop.run, daemon=True)
@@ -1022,7 +1060,7 @@ def main():
         shutil.copytree(shell_path / "Ui", stage / "Ui")
         shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "Ui")
         for filename in ("qmldir", "BarWidget.qml", "PlayerPopup.qml", "GlassColors.js", "GlassColorPicker.qml",
-                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml", "SeekTimeline.qml", "PlayerVolume.qml", "VolumeGraph.qml"):
+                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml", "GlassLens.qml", "SeekTimeline.qml", "PlayerVolume.qml", "VolumeGraph.qml"):
             shutil.copy(ROOT / filename, stage)
         shutil.copy(ROOT / "tests/VolumeGraph.qml", stage / "VolumeGraph.qml")
         shutil.copytree(ROOT / "i18n", stage / "i18n")
@@ -1045,25 +1083,27 @@ def main():
                     shell.terminate()
                     shell.wait(timeout=3)
 
-        verify_discovery(config, launch)
-        verify_automatic_selection(config, launch)
-        verify_manual_selection(config, launch)
-        verify_now_playing_metadata(config, launch, stage)
-        verify_now_playing_progress(config, launch)
-        verify_transport_toggle(config, launch)
-        verify_queue_controls(config, launch)
-        verify_transport_cancellation(config, launch)
-        verify_seek_slider(config, launch)
-        verify_player_volume(config, launch)
+        verify_refined_controls(config, launch)
+        if not refinement_only:
+            verify_discovery(config, launch)
+            verify_automatic_selection(config, launch)
+            verify_manual_selection(config, launch)
+            verify_now_playing_metadata(config, launch, stage)
+            verify_now_playing_progress(config, launch)
+            verify_transport_toggle(config, launch)
+            verify_queue_controls(config, launch)
+            verify_transport_cancellation(config, launch)
+            verify_seek_slider(config, launch)
+            verify_player_volume(config, launch)
 
     loop.quit()
     thread.join(timeout=3)
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--private-bus"]:
-        main()
+    if "--private-bus" in sys.argv[1:]:
+        main(refinement_only="--refinement" in sys.argv[1:])
     else:
         os.execvp("dbus-run-session", [
-            "dbus-run-session", "--", sys.executable, __file__, "--private-bus",
+            "dbus-run-session", "--", sys.executable, __file__, "--private-bus", *sys.argv[1:],
         ])

@@ -85,6 +85,35 @@ ShellRoot {
       return events.mouseClick(button, x, y, Qt.LeftButton, Qt.NoModifier, 0)
     }
 
+    function clickControl(name: string): bool {
+      const control = root.findItem(widget, name)
+      return !!control?.visible && events.mouseClick(control, control.width / 2, control.height / 2,
+                                                       Qt.LeftButton, Qt.NoModifier, 0)
+    }
+
+    function key(name: string): bool {
+      const value = ({ tab: Qt.Key_Tab, right: Qt.Key_Right, escape: Qt.Key_Escape })[name]
+      return events.keyClick(value, Qt.NoModifier, 0)
+    }
+
+    function sections(): string {
+      const view = root.findItem(widget, "playerSessions")
+      const volume = root.findItem(widget, "playerVolume")
+      const rail = root.findItem(widget, "nowPlayingProgress")
+      const left = root.findItem(widget, "nowPlayingElapsed")
+      const right = root.findItem(widget, "nowPlayingDuration")
+      const railY = rail.mapToItem(null, 0, rail.height / 2).y
+      return JSON.stringify({
+        chooser: view.chooserOpen, settings: view.settingsOpen, open: widget.opened,
+        pinned: !widget.selection.automatic, selected: widget.selection.selectedId,
+        volumeFocused: volume.focusControl.activeFocus,
+        volumeVisible: volume.visible, volumeAdjustable: volume.adjustable,
+        duration: right.text, hitHeight: rail.height,
+        timesInline: Math.abs(left.mapToItem(null, 0, left.height / 2).y - railY) < 1
+          && Math.abs(right.mapToItem(null, 0, right.height / 2).y - railY) < 1
+      })
+    }
+
     function volumeState(): string {
       const view = root.findItem(widget, "playerVolume")
       const graph = root.findItem(view, "fixtureVolumeGraph")
