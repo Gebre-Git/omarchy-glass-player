@@ -21,6 +21,7 @@ Item {
   required property string glassColorChoice
   required property string glassColorMode
   signal glassColorModeChosen(string mode)
+  signal appearanceReset()
   required property int colorIntensity
   signal colorIntensityPreview(int value)
   signal colorIntensityCommitted()
@@ -68,7 +69,7 @@ Item {
     if (appearanceOpen) {
       items.push(transparencySlider)
       if (liquidnessSlider.enabled) items.push(liquidnessSlider)
-      items.push(...colorPicker.focusItems, colorIntensitySlider)
+      items.push(...colorPicker.focusItems, colorIntensitySlider, resetButton)
     }
     const current = items.findIndex(item => item.activeFocus)
     if (current === 0 && direction < 0 && transportFocus) {
@@ -503,6 +504,23 @@ Item {
       Accessible.name: strings.t("appearance.colorIntensity")
       onPreview: value => root.colorIntensityPreview(value)
       onCommit: root.colorIntensityCommitted()
+    }
+
+    Ui.Button {
+      id: resetButton
+      objectName: "resetAppearance"
+      anchors.right: parent.right
+      text: strings.t("appearance.reset")
+      foreground: root.foreground
+      fontFamily: "sans-serif"
+      focusable: true
+      Accessible.role: Accessible.Button
+      Accessible.name: text
+      Accessible.onPressAction: clicked()
+      onClicked: {
+        colorPicker.resetDraft()
+        root.appearanceReset()
+      }
     }
   }
 }

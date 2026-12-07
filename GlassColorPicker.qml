@@ -22,6 +22,11 @@ Column {
   onChoiceChanged: invalidHex = false
   onModeChanged: invalidHex = false
 
+  function resetDraft() {
+    invalidHex = false
+    hexField.clear()
+  }
+
   function submitCustom() {
     const hex = Colors.customHex(hexField.text)
     invalidHex = hex === ""
