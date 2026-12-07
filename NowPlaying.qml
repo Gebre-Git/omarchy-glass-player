@@ -17,6 +17,7 @@ Column {
   required property color foreground
   required property color glassHue
   required property int colorIntensity
+  property alias sourceSlot: sourceRow
 
   readonly property bool transportPlaying: player?.isPlaying ?? false
   readonly property bool canPlay: player?.canPlay ?? false
@@ -120,7 +121,7 @@ Column {
     width: parent.width
     textFormat: Text.PlainText
     color: root.foreground
-    font.family: Style.fontFamily
+    font.family: "sans-serif"
     font.pixelSize: Style.fontBaseSize
     elide: Text.ElideRight
   }
@@ -201,7 +202,7 @@ Column {
       property CoverImage currentImage: null
       readonly property bool ready: currentImage?.visible ?? false
 
-      width: Style.space(88)
+      width: Style.space(96)
       height: width
       radius: Style.space(8)
       visible: !!root.player
@@ -234,15 +235,23 @@ Column {
     Column {
       anchors.verticalCenter: parent.verticalCenter
       width: Math.max(0, hero.width - (root.player ? banner.width + hero.spacing : 0))
-      spacing: Style.space(3)
+      spacing: Style.space(4)
+
+      Item {
+        id: sourceRow
+        width: parent.width
+        height: childrenRect.height
+      }
 
       TrackText {
         objectName: "nowPlayingTitle"
         text: root.player
           ? root.player.trackTitle.trim() || strings.t("nowPlaying.unknownTitle")
           : strings.t("nowPlaying.noPlayer")
-        font.pixelSize: Style.fontBaseSize + Style.space(3)
-        font.bold: true
+        font.pixelSize: Style.space(21)
+        font.weight: Font.DemiBold
+        lineHeightMode: Text.FixedHeight
+        lineHeight: Style.space(21)
         wrapMode: Text.Wrap
         maximumLineCount: 2
       }
@@ -251,19 +260,15 @@ Column {
         objectName: "nowPlayingArtist"
         visible: root.artistName !== ""
         text: root.artistName
-      }
-
-      TrackText {
-        objectName: "nowPlayingSource"
-        visible: !!root.player
-        text: root.sourceName
+        color: "#d0d0d0"
+        font.pixelSize: Style.space(13)
       }
     }
   }
 
   Column {
     width: root.width
-    spacing: Style.space(2)
+    spacing: 0
     visible: root.hasElapsed || root.hasDuration
 
     Item {
@@ -274,8 +279,10 @@ Column {
         id: elapsedLabel
         objectName: "nowPlayingElapsed"
         anchors.left: parent.left
-        width: parent.width / 2
-        font.bold: true
+        anchors.leftMargin: timeline.railInset
+        width: parent.width / 2 - timeline.railInset
+        font.pixelSize: Style.space(12)
+        font.weight: Font.Medium
         text: root.hasElapsed
           ? root.formatTime(root.hasDuration ? timeline.shown : root.elapsed)
           : strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration))
@@ -284,10 +291,12 @@ Column {
       TrackText {
         objectName: "nowPlayingRemaining"
         anchors.right: parent.right
-        width: parent.width / 2
+        anchors.rightMargin: timeline.railInset
+        width: parent.width / 2 - timeline.railInset
+        font.pixelSize: Style.space(12)
         horizontalAlignment: Text.AlignRight
         visible: timeline.hasProgress
-        text: visible ? strings.t("nowPlaying.remaining").arg(root.formatTime(timeline.remaining)) : ""
+        text: visible ? strings.t("nowPlaying.remainingCompact").arg(root.formatTime(timeline.remaining)) : ""
       }
     }
 
@@ -308,7 +317,7 @@ Column {
 
   Row {
     anchors.horizontalCenter: parent.horizontalCenter
-    spacing: Style.space(6)
+    spacing: Style.space(12)
     visible: !!root.player
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
@@ -316,12 +325,13 @@ Column {
     Plugin.TransportButton {
       id: previous
 
+      anchors.verticalCenter: parent.verticalCenter
+      KeyNavigation.right: playPause
       objectName: "transportPrevious"
       player: root.player
       foreground: root.foreground
       enabled: root.active && root.canPrevious
       operation: "previous"
-      glyph: "⏮︎"
       text: strings.t("transport.previous")
       onActivated: function(target, operation) { root.sendTransport(target, operation) }
     }
@@ -334,7 +344,6 @@ Column {
       foreground: root.foreground
       enabled: root.active && root.canTogglePlayback
       operation: root.transportPlaying ? "pause" : "play"
-      glyph: root.transportPlaying ? "⏸︎" : "▶︎"
       text: strings.t(root.transportPlaying ? "transport.pause" : "transport.play")
       KeyNavigation.left: previous
       KeyNavigation.right: next
@@ -344,12 +353,13 @@ Column {
     Plugin.TransportButton {
       id: next
 
+      anchors.verticalCenter: parent.verticalCenter
+      KeyNavigation.left: playPause
       objectName: "transportNext"
       player: root.player
       foreground: root.foreground
       enabled: root.active && root.canNext
       operation: "next"
-      glyph: "⏭︎"
       text: strings.t("transport.next")
       onActivated: function(target, operation) { root.sendTransport(target, operation) }
     }

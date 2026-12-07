@@ -26,8 +26,18 @@ Panel {
   required property string glassColorMode
   signal glassColorModeChosen(string mode)
   signal glassColorChosen(string choice)
-  readonly property color glassHue: Colors.effectiveHue(glassColorMode, glassColorChoice,
+  readonly property color targetGlassHue: Colors.effectiveHue(glassColorMode, glassColorChoice,
     sessions.sampledArtworkHue)
+  property color glassHue: targetGlassHue
+  signal appearanceReset()
+
+  Behavior on glassHue {
+    enabled: root.opened && root.glassColorMode === "auto" && root.targetGlassHue.a > 0
+    ColorAnimation {
+      duration: Style.duration(160)
+      easing.type: Easing.OutCubic
+    }
+  }
   required property int savedColorIntensity
   property int previewColorIntensity: -1
   readonly property int colorIntensity: previewColorIntensity < 0 ? savedColorIntensity : previewColorIntensity
@@ -52,10 +62,14 @@ Panel {
       queueRefraction()
     } else {
       refractionDelay.stop()
-      previewTransparency = -1
-      previewLiquidness = -1
-      previewColorIntensity = -1
+      clearAppearancePreview()
     }
+  }
+
+  function clearAppearancePreview() {
+    previewTransparency = -1
+    previewLiquidness = -1
+    previewColorIntensity = -1
   }
 
   manageIpc: false
@@ -112,6 +126,13 @@ Panel {
       target: panel.glassCard
       property: "radius"
       value: Style.space(22)
+    }
+
+    borderSpec: {
+      const highlights = ["#b8f4f8ff", "#53e6eeff", "#20becce0"]
+      const rim = Border.flat(highlights[0], 1)
+      rim.gradient = { colors: highlights, angle: 90, enabled: true }
+      return rim
     }
 
     padding: Style.space(34)
@@ -171,11 +192,10 @@ Panel {
             root.transparencyCommitted(root.previewTransparency)
           root.previewTransparency = -1
         }
-        onAppearanceOpenChanged: {
-          if (appearanceOpen) return
-          root.previewTransparency = -1
-          root.previewLiquidness = -1
-          root.previewColorIntensity = -1
+        onAppearanceOpenChanged: if (!appearanceOpen) root.clearAppearancePreview()
+        onAppearanceReset: {
+          root.clearAppearancePreview()
+          root.appearanceReset()
         }
         foreground: "#f5f5f5"
       }

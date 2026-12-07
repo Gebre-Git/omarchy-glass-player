@@ -21,6 +21,7 @@ Item {
   required property string glassColorChoice
   required property string glassColorMode
   signal glassColorModeChosen(string mode)
+  signal appearanceReset()
   required property int colorIntensity
   signal colorIntensityPreview(int value)
   signal colorIntensityCommitted()
@@ -61,11 +62,14 @@ Item {
   }
 
   function navigateAppearance(direction: int): bool {
-    const items = [appearanceButton]
+    const items = [sourceToggle]
+    if (chooserOpen) items.push(autoMode)
+    if (playerVolume.adjustable) items.push(playerVolume.focusControl)
+    items.push(appearanceButton)
     if (appearanceOpen) {
       items.push(transparencySlider)
       if (liquidnessSlider.enabled) items.push(liquidnessSlider)
-      items.push(...colorPicker.focusItems, colorIntensitySlider)
+      items.push(...colorPicker.focusItems, colorIntensitySlider, resetButton)
     }
     const current = items.findIndex(item => item.activeFocus)
     if (current === 0 && direction < 0 && transportFocus) {
@@ -129,37 +133,46 @@ Item {
     width: root.width
     spacing: root.sectionSpacing
 
-    Row {
-      width: parent.width
-      spacing: Style.space(8)
-
-      DiagnosticText {
-        objectName: "selectionSummary"
-        anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(0, parent.width - sourceToggle.width - parent.spacing)
-        wrapMode: Text.NoWrap
-        maximumLineCount: 1
-        text: {
-          const player = root.selectedPlayer
-          if (!player) return strings.t("selection.autoEmpty")
-          const key = root.selection.automatic ? "selection.autoFollowing" : "selection.pinned"
-          return strings.t(key).arg(root.playerName(player))
-        }
+    Button {
+      id: sourceToggle
+      objectName: "selectionSummary"
+      parent: nowPlaying.sourceSlot
+      anchors.right: parent.right
+      width: Math.min(implicitWidth, parent.width)
+      implicitHeight: Style.space(28)
+      leftPadding: Style.space(10)
+      rightPadding: leftPadding
+      focusPolicy: Qt.StrongFocus
+      hoverEnabled: true
+      Accessible.name: text
+      text: {
+        const player = root.selectedPlayer
+        if (!player) return strings.t("selection.autoEmpty")
+        const key = root.selection.automatic ? "selection.autoFollowing" : "selection.pinned"
+        return strings.t(key).arg(root.playerName(player))
       }
 
-      Ui.Button {
-        id: sourceToggle
-        objectName: "sourceToggle"
-        width: Math.min(implicitWidth, parent.width / 2)
-        text: strings.t(root.chooserOpen ? "selection.hideSources" : "selection.sources")
-        foreground: root.foreground
-        bordered: true
-        focusable: true
-        selected: root.chooserOpen
-        onClicked: {
-          root.chooserOpen = !root.chooserOpen
-          if (root.chooserOpen) root.appearanceOpen = false
-        }
+      contentItem: Text {
+        text: sourceToggle.text + "  ⌄"
+        textFormat: Text.PlainText
+        color: root.foreground
+        font.family: "sans-serif"
+        font.pixelSize: Style.space(12)
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+      }
+
+      background: Rectangle {
+        radius: height / 2
+        color: sourceToggle.pressed || root.chooserOpen ? "#38ffffff"
+          : sourceToggle.hovered ? "#2cffffff" : "#1affffff"
+        border.width: 1
+        border.color: sourceToggle.activeFocus ? root.foreground : "#48ffffff"
+      }
+
+      onClicked: {
+        root.chooserOpen = !root.chooserOpen
+        if (root.chooserOpen) root.appearanceOpen = false
       }
     }
 
@@ -355,10 +368,14 @@ Item {
       objectName: "appearanceButton"
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
+      width: Style.space(40)
+      height: width
+      radius: width / 2
       iconText: "󰒓"
       tooltipText: strings.t("appearance.heading")
       foreground: root.foreground
-      bordered: true
+      accent: root.foreground
+      background: "#1affffff"
       focusable: true
       Accessible.role: Accessible.Button
       Accessible.name: tooltipText
@@ -487,6 +504,23 @@ Item {
       Accessible.name: strings.t("appearance.colorIntensity")
       onPreview: value => root.colorIntensityPreview(value)
       onCommit: root.colorIntensityCommitted()
+    }
+
+    Ui.Button {
+      id: resetButton
+      objectName: "resetAppearance"
+      anchors.right: parent.right
+      text: strings.t("appearance.reset")
+      foreground: root.foreground
+      fontFamily: "sans-serif"
+      focusable: true
+      Accessible.role: Accessible.Button
+      Accessible.name: text
+      Accessible.onPressAction: clicked()
+      onClicked: {
+        colorPicker.resetDraft()
+        root.appearanceReset()
+      }
     }
   }
 }

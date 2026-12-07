@@ -62,7 +62,7 @@ ShellRoot {
           enabled: button.enabled,
           label: button.Accessible.name,
           tooltip: button.ToolTip.text,
-          glyph: button.glyph,
+          operation: button.operation,
           held: button.pressed || button.heldKey !== 0,
         }
       }
@@ -144,7 +144,7 @@ ShellRoot {
       const progress = root.findItem(view, "nowPlayingProgress")
       return JSON.stringify({
         id: view.player?.dbusName ?? "",
-        source: root.findItem(view, "nowPlayingSource").text,
+        source: view.sourceName,
         title: title.text, titleIsPlainText: title.textFormat === Text.PlainText,
         artist: root.findItem(view, "nowPlayingArtist").text,
         playing: view.player?.isPlaying ?? false,

@@ -7,10 +7,10 @@ Escape, or click outside to dismiss it.
 ## Appearance
 
 Open the music note beside the clock and select the gear to the right of
-**Player volume**. From the keyboard, press Tab from the transport controls
-to focus the gear, Enter or Space to open Appearance, and Tab to focus
-**Transparency**. Use the arrow keys to adjust it. Escape closes Appearance
-first, then the popup.
+**Player volume**. From the transport controls, Tab moves through the source chooser, the
+adjustable volume slider, and the gear. Use the arrow keys to change volume
+in five-point steps. Press Enter or Space on the gear to open Appearance,
+then Tab to its controls. Escape closes Appearance first, then the popup.
 
 Higher values reveal more of the live backdrop. The slider previews the
 change while you drag and saves on release. Keyboard adjustments save as
@@ -30,12 +30,15 @@ is open. Missing, failed, or colorless artwork uses Neutral. The sampler
 only uses artwork already loaded for display. It takes a small local
 snapshot and discards results from previous tracks. Switching back to
 Manual restores the saved swatch or hex. The mode and manual choice save
-separately.
+separately. Loaded Auto hues ease in over a short transition when shell
+animations are enabled. Missing artwork falls back to Neutral immediately.
 
 **Color Intensity** starts at **50%**, which matches the Stage 5 tint. Drag to
 preview the glass and artwork surround and release to save the strength.
 At 0% both Auto and Manual look neutral. Neutral stays neutral at every
 setting. Switching modes or swatches keeps the saved intensity.
+**Reset Appearance** restores Transparency to 90%, Liquidness to 50%, the
+color mode to Manual, the swatch to Neutral, and Color Intensity to 50%.
 
 Compare Neutral and Emerald over a bright page and a dark terminal. The
 cover, title, and seek controls should stay sharp and readable. Move a
@@ -62,7 +65,21 @@ including after rapid track changes. Sampled cover pixels matched between
 Manual and Auto. Switching back to Manual restored saved Emerald. Auto and
 the red tint returned after a shell restart. [Just One More Drink — Jazz Noir](https://www.youtube.com/watch?v=7gtIh5dF9Xk)
 
-Run the focused color checks with `node --test tests/glass-colors.mjs`.
+Run the focused color and reset checks with `node --test tests/glass-colors.mjs`.
+
+### Visual polish verification
+
+The installed popup was compared against Stage 7 at the same scale, with
+the same track and diagonal backdrop. The top highlight stayed visible over
+the diagonal edge and a busy Chromium page. A long title wrapped to two
+lines without moving the seek rail, and a fixture with no duration kept
+its elapsed-only display.
+
+The live MPRIS fixture received one seek on release at approximately 1:54,
+the Previous, Pause, and Next commands, and the expected pointer and
+keyboard volume changes. Pinning and returning to Auto kept the source
+chooser label in sync. Reset restored all five appearance defaults and
+added zero playback, seek, or volume commands to the fixture log.
 
 ## Now Playing
 

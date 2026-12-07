@@ -17,6 +17,7 @@ Item {
   readonly property bool seekAvailable: panelOpen && hasProgress
                                          && !!player?.canSeek && !!player?.positionSupported
   readonly property var track: player?.uniqueId
+  readonly property real railInset: trackBar.x
   readonly property bool mirrored: LayoutMirroring.enabled
   readonly property real reported: Math.max(0, elapsed + correction)
   readonly property real shown: Number.isFinite(preview) ? preview
@@ -165,9 +166,9 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     x: root.seekAvailable ? thumb.width / 2 : 0
     width: Math.max(0, parent.width - x * 2)
-    height: Style.space(7)
+    height: Style.space(4)
     radius: height / 2
-    color: "#7f7f7f"
+    color: "#909090"
 
     Rectangle {
       x: root.mirrored ? parent.width - width : 0
@@ -181,15 +182,21 @@ Item {
   Rectangle {
     id: thumb
     visible: root.seekAvailable
-    width: Style.space(18)
+    width: Style.space(14)
     height: width
     radius: width / 2
     x: trackBar.x + trackBar.width * (root.mirrored ? 1 - root.position : root.position) - width / 2
     anchors.verticalCenter: parent.verticalCenter
-    color: root.foreground
+    border.width: 1
+    border.color: "#fafafa"
+    gradient: Gradient {
+      GradientStop { position: 0; color: pointer.pressed ? "#ffffff" : "#f8fafc" }
+      GradientStop { position: 1; color: pointer.pressed ? "#e9edf0" : "#aeb9c4" }
+    }
   }
 
   MouseArea {
+    id: pointer
     anchors.fill: parent
     enabled: root.seekAvailable
     preventStealing: true

@@ -71,3 +71,17 @@ function currentArtworkHue(request, result) {
 function effectiveHue(mode, manualChoice, sampledHue) {
     return mode === "auto" ? sampledHue : hue(manualChoice);
 }
+
+function appearanceDefaults() {
+    return {
+        transparency: 90,
+        liquidness: 50,
+        glassColorMode: "manual",
+        glassColor: "neutral",
+        colorIntensity: 50,
+    };
+}
+
+function resetAppearance(settings) {
+    return Object.assign({}, settings, appearanceDefaults());
+}

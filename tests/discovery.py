@@ -585,7 +585,7 @@ def verify_transport_toggle(config, launch):
         wait_for(config, "source-reported pause updates the icon and accessible label", lambda state:
             state["popupOpen"] and state["PlayPause"]["enabled"]
             and state["PlayPause"]["label"] == "Play" and state["PlayPause"]["tooltip"] == "Play"
-            and state["PlayPause"]["glyph"] != playing["PlayPause"]["glyph"], method="transport")
+            and state["PlayPause"]["operation"] != playing["PlayPause"]["operation"], method="transport")
         transport_input(config, "PlayPause", keyboard=True)
         assert_commands(players, (TELEGRAM, "Pause"), (TELEGRAM, "Play"))
 
@@ -765,7 +765,8 @@ def verify_seek_slider(config, launch):
         minutes, seconds = divmod(remainder, 60)
         timestamp = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
         assert snapshot["elapsedLabel"] == timestamp, snapshot
-        assert snapshot["time"] == f"{timestamp} / 2:00:00 · {snapshot['remainingLabel']}", snapshot
+        assert snapshot["remainingLabel"].startswith("−"), snapshot
+        assert snapshot["time"] == f"{timestamp} / 2:00:00 · {snapshot['remainingLabel'][1:]} remaining", snapshot
         return target
 
     expected = []

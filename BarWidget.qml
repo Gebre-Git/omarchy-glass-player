@@ -12,11 +12,12 @@ BarWidget {
 
   readonly property Plugin.PlayerSelection selection: Plugin.PlayerSelection
   readonly property string displayName: "Omarchy Glass Player"
-  readonly property int savedTransparency: appearanceValue("transparency", 90)
-  readonly property int savedLiquidness: appearanceValue("liquidness", 50)
-  readonly property int savedColorIntensity: appearanceValue("colorIntensity", 50)
-  readonly property string savedGlassColorMode: Colors.savedMode(setting("glassColorMode", "manual"))
-  readonly property string savedGlassColor: Colors.savedChoice(setting("glassColor", "neutral"))
+  readonly property var appearanceDefaults: Colors.appearanceDefaults()
+  readonly property int savedTransparency: appearanceValue("transparency", appearanceDefaults.transparency)
+  readonly property int savedLiquidness: appearanceValue("liquidness", appearanceDefaults.liquidness)
+  readonly property int savedColorIntensity: appearanceValue("colorIntensity", appearanceDefaults.colorIntensity)
+  readonly property string savedGlassColorMode: Colors.savedMode(setting("glassColorMode", appearanceDefaults.glassColorMode))
+  readonly property string savedGlassColor: Colors.savedChoice(setting("glassColor", appearanceDefaults.glassColor))
   readonly property bool opened: popup.opened
   readonly property bool popoutSwitchClosing: popup.popoutSwitchClosing
 
@@ -32,7 +33,10 @@ BarWidget {
 
   function saveAppearance(name: string, value: var, previous: var) {
     if (value === previous) return
-    const next = Object.assign({}, settings, { [name]: value })
+    persistAppearance(Object.assign({}, settings, { [name]: value }))
+  }
+
+  function persistAppearance(next: var) {
     if ((bar as PluginBarApi)?.shell?.updateEntryInline(moduleName, next)) settings = next
   }
 
@@ -65,6 +69,7 @@ BarWidget {
     glassColorMode: root.savedGlassColorMode
     onGlassColorModeChosen: mode => root.saveAppearance("glassColorMode", mode, root.savedGlassColorMode)
     savedColorIntensity: root.savedColorIntensity
+    onAppearanceReset: root.persistAppearance(Colors.resetAppearance(root.settings))
     onColorIntensityCommitted: value => root.saveAppearance("colorIntensity", value, root.savedColorIntensity)
     onTransparencyCommitted: value => root.saveAppearance("transparency", value, root.savedTransparency)
     onLiquidnessCommitted: value => root.saveAppearance("liquidness", value, root.savedLiquidness)
