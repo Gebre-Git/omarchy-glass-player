@@ -114,6 +114,13 @@ Panel {
       value: Style.space(22)
     }
 
+    borderSpec: {
+      const highlights = ["#b8f4f8ff", "#53e6eeff", "#20becce0"]
+      const rim = Border.flat(highlights[0], 1)
+      rim.gradient = { colors: highlights, angle: 90, enabled: true }
+      return rim
+    }
+
     padding: Style.space(34)
     anchorItem: root.anchorItem
     owner: root.hostWidget
