@@ -765,7 +765,8 @@ def verify_seek_slider(config, launch):
         minutes, seconds = divmod(remainder, 60)
         timestamp = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
         assert snapshot["elapsedLabel"] == timestamp, snapshot
-        assert snapshot["time"] == f"{timestamp} / 2:00:00 · {snapshot['remainingLabel']}", snapshot
+        assert snapshot["remainingLabel"].startswith("−"), snapshot
+        assert snapshot["time"] == f"{timestamp} / 2:00:00 · {snapshot['remainingLabel'][1:]} remaining", snapshot
         return target
 
     expected = []

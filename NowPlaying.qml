@@ -268,7 +268,7 @@ Column {
 
   Column {
     width: root.width
-    spacing: Style.space(2)
+    spacing: 0
     visible: root.hasElapsed || root.hasDuration
 
     Item {
@@ -279,8 +279,10 @@ Column {
         id: elapsedLabel
         objectName: "nowPlayingElapsed"
         anchors.left: parent.left
-        width: parent.width / 2
-        font.bold: true
+        anchors.leftMargin: timeline.railInset
+        width: parent.width / 2 - timeline.railInset
+        font.pixelSize: Style.space(12)
+        font.weight: Font.Medium
         text: root.hasElapsed
           ? root.formatTime(root.hasDuration ? timeline.shown : root.elapsed)
           : strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration))
@@ -289,10 +291,12 @@ Column {
       TrackText {
         objectName: "nowPlayingRemaining"
         anchors.right: parent.right
-        width: parent.width / 2
+        anchors.rightMargin: timeline.railInset
+        width: parent.width / 2 - timeline.railInset
+        font.pixelSize: Style.space(12)
         horizontalAlignment: Text.AlignRight
         visible: timeline.hasProgress
-        text: visible ? strings.t("nowPlaying.remaining").arg(root.formatTime(timeline.remaining)) : ""
+        text: visible ? strings.t("nowPlaying.remainingCompact").arg(root.formatTime(timeline.remaining)) : ""
       }
     }
 
