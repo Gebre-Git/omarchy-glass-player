@@ -1,0 +1,136 @@
+diff --git i/src/Diagnostics.cpp w/src/Diagnostics.cpp
+index 54b48f9..da50a36 100644
+--- i/src/Diagnostics.cpp
++++ w/src/Diagnostics.cpp
+@@ -6,7 +6,9 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <charconv>
+ #include <chrono>
++#include <cmath>
+ #include <cstdio>
+ #include <format>
+ #include <string>
+@@ -568,6 +570,35 @@ void resetCounters() {
+     s_stageNanoseconds.clear();
+ }
+ 
++static std::string updateLayerRefraction(std::string_view args) {
++    const auto split = args.find(' ');
++    if (!g_pGlobalState || split == std::string_view::npos)
++        return "error: expected a configured layer namespace and refraction strength";
++    const std::string layerNamespace{args.substr(0, split)};
++    const auto& settings = g_pGlobalState->layerNamespaceSettings;
++    const auto entry = settings.find(layerNamespace);
++    if (entry == settings.end() || !entry->second.surface.preset)
++        return "error: no explicit glass preset for that layer";
++
++    const auto input = args.substr(split + 1);
++    float strength = 0.0f;
++    const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), strength);
++    if (error != std::errc{} || end != input.data() + input.size() || !std::isfinite(strength) || strength < 0.0f || strength > 2.0f)
++        return "error: refraction strength must be between 0 and 2";
++
++    auto& overrides = g_pGlobalState->layerRefractionOverrides;
++    if (const auto previous = overrides.find(layerNamespace); previous != overrides.end() && previous->second == strength)
++        return "ok";
++
++    overrides[layerNamespace] = strength;
++    for (const auto& [_, state] : g_pGlobalState->layerSurfaces) {
++        const auto layer = state->getLayerSurface();
++        if (layer && layer->m_namespace == layerNamespace)
++            state->damageSampleRegion();
++    }
++    return "ok";
++}
++
+ void registerHyprCtlCommand(HANDLE handle) {
+     s_command = HyprlandAPI::registerHyprCtlCommand(handle, IPC::Socket1::SCommand{
+         .name    = "hyprglass",
+@@ -596,7 +627,11 @@ void registerHyprCtlCommand(HANDLE handle) {
+             if (rest == "status")
+                 return formatStatus(format);
+ 
+-            return "hyprglass: usage: hyprctl hyprglass <status|stats [reset]|items>  (add -j for JSON, e.g. hyprctl -j hyprglass status)\n";
++            constexpr std::string_view REFRACTION = "layer-refraction ";
++            if (rest.starts_with(REFRACTION))
++                return updateLayerRefraction(rest.substr(REFRACTION.size()));
++
++            return "hyprglass: usage: hyprctl hyprglass <status|stats [reset]|items|layer-refraction namespace strength>  (add -j for JSON, e.g. hyprctl -j hyprglass status)\n";
+         },
+     });
+ }
+diff --git i/src/GlassLayerSurface.cpp w/src/GlassLayerSurface.cpp
+index 9f2f9dc..cefb16e 100644
+--- i/src/GlassLayerSurface.cpp
++++ w/src/GlassLayerSurface.cpp
+@@ -734,6 +734,10 @@ void CGlassLayerSurface::compositeAndRestore(Render::CRenderContext& ctx, PHLMON
+         .uvScale   = {box.w / monitorWidth, box.h / monitorHeight},
+     };
+ 
++    const auto& overrides = g_pGlobalState->layerRefractionOverrides;
++    if (const auto it = overrides.find(layerSurface->m_namespace); it != overrides.end())
++        maskInfo.refractionOverride = it->second;
++
+     switch (maskSource) {
+         case EMaskSource::CONTOUR: // cuts like the alpha mask: the field only shapes the edge
+         case EMaskSource::ALPHA_THRESHOLD: {
+diff --git i/src/GlassLayerSurface.hpp w/src/GlassLayerSurface.hpp
+index 0c20cad..b31222b 100644
+--- i/src/GlassLayerSurface.hpp
++++ w/src/GlassLayerSurface.hpp
+@@ -65,6 +65,7 @@ class CGlassLayerSurface {
+     void compositeAndRestore(Render::CRenderContext& ctx, PHLMONITOR monitor, float alpha, EMaskSource maskSource);
+ 
+     void damageIfMoved();
++    void damageSampleRegion();
+ 
+     // Content below committed damage in our sample region — resample next frame
+     void markBackgroundDirty();
+@@ -132,7 +133,6 @@ class CGlassLayerSurface {
+     // GlassLayerPassElement.cpp).
+     bool         m_redirectedThisFrame = false;
+ 
+-    void damageSampleRegion();
+ 
+     // The cached sample came from the x-ray snapshot: switching x-ray on or off
+     // must not reuse a sample of the other.
+diff --git i/src/GlassRenderer.cpp w/src/GlassRenderer.cpp
+index 0a3a19e..cdc3ed0 100644
+--- i/src/GlassRenderer.cpp
++++ w/src/GlassRenderer.cpp
+@@ -585,7 +585,7 @@ void applyGlassEffect(Render::CRenderContext& ctx,
+     glUniform1f(uniforms.lensMaxPx, lensDistortionValue * minDimensionPx * 0.006f);
+ 
+     // inf * 0 at a square lens corner would give NaN offsets
+-    const float refractionStrengthValue = resolvePresetFloat(
++    const float refractionStrengthValue = mask && mask->refractionOverride >= 0.0f ? mask->refractionOverride : resolvePresetFloat(
+         resolveContext, &SPresetValues::refractionStrength, &SOverridableConfig::refractionStrength, GlobalDefaults::REFRACTION_STRENGTH);
+     glUniform1f(uniforms.refractionStrength,  std::isfinite(refractionStrengthValue) ? refractionStrengthValue : 0.0f);
+     glUniform1f(uniforms.noiseStrength,       resolvePresetFloat(resolveContext, &SPresetValues::noiseStrength, &SOverridableConfig::noiseStrength));
+diff --git i/src/GlassRenderer.hpp w/src/GlassRenderer.hpp
+index ac21660..b4d68e9 100644
+--- i/src/GlassRenderer.hpp
++++ w/src/GlassRenderer.hpp
+@@ -129,6 +129,7 @@ struct SMaskInfo {
+     GLuint   contourTextureId = 0;
+     Vector2D contourUVScale{1.0, 1.0}; // box UV -> field UV
+     float    contourReferencePx = 0.0f; // edge_thickness is a fraction of this
++    float    refractionOverride = -1.0f; // negative uses the configured preset
+     float    contourReachPx     = 0.0f; // where the field stops
+ };
+ 
+diff --git i/src/Globals.hpp w/src/Globals.hpp
+index 7bea61b..4b522cd 100644
+--- i/src/Globals.hpp
++++ w/src/Globals.hpp
+@@ -96,6 +96,8 @@ struct SGlobalState {
+     // hg.layer() settings per namespace, for the layer and for its popups
+     std::unordered_map<std::string, SLayerNamespaceSettings> layerNamespaceSettings;
+ 
++    std::unordered_map<std::string, float> layerRefractionOverrides;
++
+     // Contour (layers.mask_mode = "contour"): the render targets every layer's field build
+     // shares, and whether the GPU can do it at all. Once the GPU or the shaders turn out not
+     // to be up to it, every layer draws as with mask_mode = "alpha" until the plugin is reloaded.

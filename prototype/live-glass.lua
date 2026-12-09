@@ -1,5 +1,8 @@
--- Load from Hyprland config after loading the Hyprglass 0.56 build.
-local glass = assert(hl.plugin.hyprglass, "Hyprglass must be loaded first")
+-- Hyprland loads this file on startup and on config reload.
+local native = os.getenv("HOME") .. "/.local/lib/omarchy-glass-player/hyprglass.so"
+hl.plugin.load(native)
+local glass = hl.plugin.hyprglass
+if not glass then return end
 
 glass.preset("glass-player-stage1", {
     blur_strength = 0.70,
