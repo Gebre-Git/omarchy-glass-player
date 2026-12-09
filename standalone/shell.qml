@@ -1,11 +1,29 @@
 //@ pragma ApplicationId io.github.gebre-git.glass-player
 import QtQuick
 import Quickshell
+import QtCore
+import QtQuick.Controls
 import Quickshell.Io
 import "." as Player
 import "GlassColors.js" as Colors
 
 ShellRoot {
+  id: root
+  readonly property var defaults: Colors.appearanceDefaults()
+  Settings {
+    id: prefs
+    location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/omarchy-glass-player/appearance.ini"
+    // Group only persisted preferences in Settings.
+    property int transparency: root.defaults.transparency
+    property int liquidness: root.defaults.liquidness
+    property int colorIntensity: root.defaults.colorIntensity
+    property string glassColor: root.defaults.glassColor
+    property string glassColorMode: root.defaults.glassColorMode
+    function reset() {
+      for (const key of Object.keys(root.defaults)) prefs[key] = root.defaults[key]
+    }
+  }
+
   IpcHandler {
     target: "glassPlayer"
     function show(): bool {
@@ -30,22 +48,40 @@ ShellRoot {
     visible: true
     onClosed: Qt.quit()
 
-    Player.PlayerCard {
-      id: card
+    Flickable {
+      id: viewport
       anchors.fill: parent
-      anchors.margins: 34
-      selection: Player.PlayerSelection
-      panelOpen: window.visible && !window.minimized
-      liquidnessAvailable: false
-      readonly property var defaults: Colors.appearanceDefaults()
-      savedTransparency: defaults.transparency
-      savedLiquidness: defaults.liquidness
-      savedColorIntensity: defaults.colorIntensity
-      glassColorChoice: defaults.glassColor
-      glassColorMode: defaults.glassColorMode
-      focus: true
-      Keys.onEscapePressed: {
-        if (!view.closeSettings() && !view.dismissChooser()) Qt.quit()
+      clip: true
+      contentWidth: width
+      contentHeight: card.implicitHeight + 68
+      boundsBehavior: Flickable.StopAtBounds
+      interactive: contentHeight > height
+      ScrollBar.vertical: ScrollBar {}
+
+      Player.PlayerCard {
+        id: card
+        x: 34
+        y: 34
+        width: viewport.width - 68
+        height: implicitHeight
+        selection: Player.PlayerSelection
+        panelOpen: window.visible && !window.minimized
+        liquidnessAvailable: false
+        savedTransparency: Colors.percentage(prefs.transparency, root.defaults.transparency)
+        savedLiquidness: Colors.percentage(prefs.liquidness, root.defaults.liquidness)
+        savedColorIntensity: Colors.percentage(prefs.colorIntensity, root.defaults.colorIntensity)
+        glassColorChoice: Colors.savedChoice(prefs.glassColor)
+        glassColorMode: Colors.savedMode(prefs.glassColorMode)
+        onTransparencyCommitted: value => prefs.transparency = value
+        onLiquidnessCommitted: value => prefs.liquidness = value
+        onColorIntensityCommitted: value => prefs.colorIntensity = value
+        onGlassColorChosen: choice => prefs.glassColor = Colors.savedChoice(choice)
+        onGlassColorModeChosen: mode => prefs.glassColorMode = Colors.savedMode(mode)
+        onAppearanceReset: prefs.reset()
+        focus: true
+        Keys.onEscapePressed: {
+          if (!view.closeSettings() && !view.dismissChooser()) Qt.quit()
+        }
       }
     }
   }

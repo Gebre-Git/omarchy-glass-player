@@ -85,3 +85,7 @@ function appearanceDefaults() {
 function resetAppearance(settings) {
     return Object.assign({}, settings, appearanceDefaults());
 }
+
+function percentage(value, fallback) {
+    return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : fallback;
+}
