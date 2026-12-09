@@ -44,7 +44,14 @@ ShellRoot {
     implicitWidth: 608
     implicitHeight: card.implicitHeight + 68
     minimumSize: Qt.size(440, Math.min(implicitHeight, 320))
-    color: "#27292d"
+    // A normal toplevel cannot use the clock popup's layer-refraction endpoint.
+    // Keep enough smoke for legibility even without compositor backdrop blur.
+    color: {
+      const base = Qt.rgba(0.12, 0.13, 0.15, 0.98 - card.transparency * 0.0015)
+      const hue = card.glassHue
+      const strength = Colors.glassTintAmount(card.colorIntensity, Math.max(hue.r, hue.g, hue.b), 0.08)
+      return Qt.tint(base, Qt.alpha(hue, hue.a * strength))
+    }
     visible: true
     onClosed: Qt.quit()
 
