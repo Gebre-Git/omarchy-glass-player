@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Omarchy Glass Player
+Comment=Control the selected media player
+Exec=omarchy-glass-player
+Icon=multimedia-volume-control
+Terminal=false
+Categories=AudioVideo;Audio;Player;

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -eu
+app=${XDG_DATA_HOME:-"$HOME/.local/share"}/omarchy-glass-player
+if ! command -v qs >/dev/null; then
+  echo 'Install Quickshell (qs) with MPRIS and PipeWire support.' >&2
+  exit 1
+fi
+if [[ ! -r $app/shell.qml ]]; then
+  echo "Missing $app/shell.qml. Run ./standalone/install from the project." >&2
+  exit 1
+fi
+# Quickshell serializes starts for this config. Its IPC client may return
+# success with a diagnostic string while the instance is still loading.
+if [[ $(qs ipc -p "$app" call glassPlayer show 2>/dev/null) == true ]]; then
+  exit 0
+fi
+exec qs -n -d -p "$app"
