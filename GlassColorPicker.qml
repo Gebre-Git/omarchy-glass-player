@@ -1,9 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "platform" as Host
 import QtQuick.Controls
-import qs.Commons as Commons
-import qs.Ui as Ui
 import "GlassColors.js" as Colors
 
 Column {
@@ -34,24 +33,24 @@ Column {
   }
 
   objectName: "glassColorPicker"
-  spacing: Commons.Style.space(6)
+  spacing: Host.Theme.style.space(6)
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  Host.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   component Swatch: RadioButton {
     id: swatch
     required property color sampleColor
-    implicitWidth: Commons.Style.space(104)
-    implicitHeight: Commons.Style.space(30)
-    padding: Commons.Style.space(7)
-    spacing: Commons.Style.space(6)
+    implicitWidth: Host.Theme.style.space(104)
+    implicitHeight: Host.Theme.style.space(30)
+    padding: Host.Theme.style.space(7)
+    spacing: Host.Theme.style.space(6)
     focusPolicy: Qt.StrongFocus
     Accessible.name: text
 
     indicator: Rectangle {
       x: swatch.mirrored ? swatch.width - swatch.rightPadding - width : swatch.leftPadding
       y: (swatch.height - height) / 2
-      width: Commons.Style.space(13)
+      width: Host.Theme.style.space(13)
       height: width
       radius: width / 2
       color: swatch.sampleColor
@@ -66,11 +65,11 @@ Column {
       textFormat: Text.PlainText
       elide: Text.ElideRight
       color: root.foreground
-      font.family: Commons.Style.fontFamily
-      font.pixelSize: Commons.Style.fontBaseSize
+      font.family: Host.Theme.style.fontFamily
+      font.pixelSize: Host.Theme.style.fontBaseSize
     }
     background: Rectangle {
-      radius: Commons.Style.cornerRadius
+      radius: Host.Theme.style.cornerRadius
       color: swatch.checked || swatch.hovered ? "#32ffffff" : "transparent"
       border.width: swatch.activeFocus || swatch.checked ? 1 : 0
       border.color: root.foreground
@@ -81,8 +80,8 @@ Column {
     text: strings.t("appearance.color")
     textFormat: Text.PlainText
     color: root.foreground
-    font.family: Commons.Style.fontFamily
-    font.pixelSize: Commons.Style.fontBaseSize
+    font.family: Host.Theme.style.fontFamily
+    font.pixelSize: Host.Theme.style.fontBaseSize
   }
 
   Row {
@@ -136,15 +135,15 @@ Column {
     TextField {
       id: hexField
       objectName: "glassColorHex"
-      width: Commons.Style.space(135)
+      width: Host.Theme.style.space(135)
       height: applyButton.height
       maximumLength: 64
       text: root.choice.startsWith("#") ? root.choice : ""
       placeholderText: "#RRGGBB"
       placeholderTextColor: "#bdbdbd"
       color: root.foreground
-      font.family: Commons.Style.fontFamily
-      font.pixelSize: Commons.Style.fontBaseSize
+      font.family: Host.Theme.style.fontFamily
+      font.pixelSize: Host.Theme.style.fontBaseSize
       Accessible.name: strings.t("appearance.customHex")
       Accessible.description: root.invalidHex ? errorLabel.text : ""
       inputMethodHints: Qt.ImhNoPredictiveText
@@ -153,13 +152,13 @@ Column {
 
       background: Rectangle {
         color: "#2b2b2b"
-        radius: Commons.Style.cornerRadius
+        radius: Host.Theme.style.cornerRadius
         border.width: 1
         border.color: root.invalidHex ? "#ffb4ab" : hexField.activeFocus ? root.foreground : "#878787"
       }
     }
 
-    Ui.Button {
+    Host.ActionButton {
       id: applyButton
       objectName: "glassColorApply"
       text: strings.t("appearance.applyColor")
@@ -182,7 +181,7 @@ Column {
     text: strings.t("appearance.invalidHex")
     textFormat: Text.PlainText
     color: "#ffb4ab"
-    font.family: Commons.Style.fontFamily
-    font.pixelSize: Commons.Style.fontBaseSize
+    font.family: Host.Theme.style.fontFamily
+    font.pixelSize: Host.Theme.style.fontBaseSize
   }
 }

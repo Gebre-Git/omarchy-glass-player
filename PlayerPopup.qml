@@ -16,60 +16,34 @@ Panel {
   // Pass the widget's selection instance across that boundary.
   required property var selection
 
-  required property int savedTransparency
-  required property int savedLiquidness
-  property int previewTransparency: -1
-  readonly property int transparency: previewTransparency < 0 ? savedTransparency : previewTransparency
+  property alias savedTransparency: card.savedTransparency
+  property alias savedLiquidness: card.savedLiquidness
+  property alias glassColorChoice: card.glassColorChoice
+  property alias glassColorMode: card.glassColorMode
+  property alias savedColorIntensity: card.savedColorIntensity
   signal transparencyCommitted(int value)
-
-  required property string glassColorChoice
-  required property string glassColorMode
   signal glassColorModeChosen(string mode)
   signal glassColorChosen(string choice)
-  readonly property color targetGlassHue: Colors.effectiveHue(glassColorMode, glassColorChoice,
-    sessions.sampledArtworkHue)
-  property color glassHue: targetGlassHue
   signal appearanceReset()
-
-  Behavior on glassHue {
-    enabled: root.opened && root.glassColorMode === "auto" && root.targetGlassHue.a > 0
-    ColorAnimation {
-      duration: Style.duration(160)
-      easing.type: Easing.OutCubic
-    }
-  }
-  required property int savedColorIntensity
-  property int previewColorIntensity: -1
-  readonly property int colorIntensity: previewColorIntensity < 0 ? savedColorIntensity : previewColorIntensity
   signal colorIntensityCommitted(int value)
-
-  readonly property string glassNamespace: "omarchy-glass-player-stage1"
-  property int previewLiquidness: -1
-  readonly property int liquidness: previewLiquidness < 0 ? savedLiquidness : previewLiquidness
   signal liquidnessCommitted(int value)
+  readonly property string glassNamespace: "omarchy-glass-player-stage1"
   property bool liquidnessAvailable: false
   property int attemptedLiquidness: -1
 
   function queueRefraction() {
-    if (opened && liquidness !== attemptedLiquidness && !refractionProcess.running && !refractionDelay.running)
+    if (opened && card.liquidness !== attemptedLiquidness && !refractionProcess.running && !refractionDelay.running)
       refractionDelay.start()
   }
 
-  onLiquidnessChanged: queueRefraction()
   onOpenedChanged: {
     if (opened) {
       attemptedLiquidness = -1
       queueRefraction()
     } else {
       refractionDelay.stop()
-      clearAppearancePreview()
+      card.clearAppearancePreview()
     }
-  }
-
-  function clearAppearancePreview() {
-    previewTransparency = -1
-    previewLiquidness = -1
-    previewColorIntensity = -1
   }
 
   manageIpc: false
@@ -80,9 +54,9 @@ Panel {
     id: refractionDelay
     interval: 40
     onTriggered: {
-      refractionProcess.requested = root.liquidness
+      refractionProcess.requested = card.liquidness
       refractionProcess.command = ["hyprctl", "hyprglass", "layer-refraction",
-                                   root.glassNamespace, String(root.liquidness / 50)]
+                                   root.glassNamespace, String(card.liquidness / 50)]
       refractionProcess.running = true
     }
   }
@@ -113,10 +87,10 @@ Panel {
       property: "color"
       value: {
         const minimumAlpha = 0.08
-        const alpha = minimumAlpha + (100 - root.transparency) * 0.004
-        const hue = root.glassHue
+        const alpha = minimumAlpha + (100 - card.transparency) * 0.004
+        const hue = card.glassHue
         const peakChannel = Math.max(hue.r, hue.g, hue.b)
-        const amount = Colors.glassTintAmount(root.colorIntensity, peakChannel, minimumAlpha)
+        const amount = Colors.glassTintAmount(card.colorIntensity, peakChannel, minimumAlpha)
         const tint = amount * hue.a / alpha
         return Qt.rgba(hue.r * tint, hue.g * tint, hue.b * tint, alpha)
       }
@@ -141,9 +115,9 @@ Panel {
     bar: root.bar
     open: root.opened
     centerOnBar: false
-    focusTarget: sessions.initialFocus
+    focusTarget: card.view.initialFocus
     contentWidth: fittedContentWidth(Style.space(540))
-    contentHeight: fittedContentHeight(sessions.implicitHeight)
+    contentHeight: fittedContentHeight(card.view.implicitHeight)
 
     PanelKeyCatcher {
       id: keys
@@ -151,53 +125,27 @@ Panel {
       anchors.fill: parent
       Accessible.name: root.title
       onCloseRequested: {
-        if (!sessions.closeSettings() && !sessions.dismissChooser()) root.close()
+        if (!card.view.closeSettings() && !card.view.dismissChooser()) root.close()
       }
       onTabRequested: function(direction) {
-        if (sessions.navigateAppearance(direction)) return
+        if (card.view.navigateAppearance(direction)) return
         const hostBar = root.bar as PluginBarApi
         if (hostBar) hostBar.switchPanelFrom(root.hostWidget, direction)
       }
 
-      Plugin.PlayerSessions {
-        id: sessions
-
+      Plugin.PlayerCard {
+        id: card
         anchors.fill: parent
         selection: root.selection
         panelOpen: root.opened
-        transparency: root.transparency
-        liquidness: root.liquidness
         liquidnessAvailable: root.liquidnessAvailable
-        glassColorChoice: root.glassColorChoice
-        glassColorMode: root.glassColorMode
-        onGlassColorModeChosen: mode => root.glassColorModeChosen(mode)
-        glassHue: root.glassHue
-        colorIntensity: root.colorIntensity
-        onColorIntensityPreview: value => root.previewColorIntensity = value
-        onColorIntensityCommitted: {
-          if (root.opened && root.previewColorIntensity >= 0)
-            root.colorIntensityCommitted(root.previewColorIntensity)
-          root.previewColorIntensity = -1
-        }
+        onLiquidnessChanged: root.queueRefraction()
+        onAppearanceReset: root.appearanceReset()
         onGlassColorChosen: choice => root.glassColorChosen(choice)
-        onLiquidnessPreview: value => root.previewLiquidness = value
-        onLiquidnessCommitted: {
-          if (root.opened && root.liquidnessAvailable && root.previewLiquidness >= 0)
-            root.liquidnessCommitted(root.previewLiquidness)
-          root.previewLiquidness = -1
-        }
-        onTransparencyPreview: value => root.previewTransparency = value
-        onTransparencyCommitted: {
-          if (root.opened && root.previewTransparency >= 0)
-            root.transparencyCommitted(root.previewTransparency)
-          root.previewTransparency = -1
-        }
-        onSettingsOpenChanged: if (!settingsOpen) root.clearAppearancePreview()
-        onAppearanceReset: {
-          root.clearAppearancePreview()
-          root.appearanceReset()
-        }
-        foreground: "#f5f5f5"
+        onGlassColorModeChosen: mode => root.glassColorModeChosen(mode)
+        onColorIntensityCommitted: value => root.colorIntensityCommitted(value)
+        onTransparencyCommitted: value => root.transparencyCommitted(value)
+        onLiquidnessCommitted: value => root.liquidnessCommitted(value)
       }
     }
   }

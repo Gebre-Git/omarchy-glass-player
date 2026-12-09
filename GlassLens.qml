@@ -1,6 +1,5 @@
 import QtQuick
-import qs.Commons
-import qs.Ui
+import "platform" as Host
 
 Rectangle {
   id: root
@@ -19,15 +18,9 @@ Rectangle {
     GradientStop { position: 1; color: root.lit ? "#41646f80" : "#383e4959" }
   }
 
-  BorderOverlay {
+  Host.LensRim {
     radius: root.radius
-    borderSpec: {
-      const colors = [root.lit || root.keyboardFocus ? "#f0f7fbff" : "#c8f7fbff",
-                      "#2ceaf3ff", "#00eaf3ff", "#00eaf3ff", "#23eaf3ff", root.keyboardFocus ? "#c2eaf3ff" : "#86eaf3ff"]
-      const rim = Border.flat(colors[0], 1)
-      rim.gradient = { colors: colors, angle: 90, enabled: true }
-      return rim
-    }
+    lit: root.lit
+    keyboardFocus: root.keyboardFocus
   }
-
 }

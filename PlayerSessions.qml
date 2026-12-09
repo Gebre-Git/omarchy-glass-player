@@ -1,11 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "platform" as Host
 import QtQuick.Controls
 import Quickshell.Services.Mpris
-import qs.Commons
-import qs.Commons as Commons
-import qs.Ui as Ui
 import "." as Plugin
 
 Item {
@@ -37,9 +35,9 @@ Item {
   readonly property MprisPlayer selectedPlayer: selection.selectedPlayer
 
   objectName: "playerSessions"
-  readonly property int sectionSpacing: Style.space(8)
+  readonly property int sectionSpacing: Host.Theme.style.space(8)
   readonly property int chooserHeight: chooserOpen
-    ? Style.space(8) + chooserHeader.height + Math.min(rows.implicitHeight, Style.space(134)) : 0
+    ? Host.Theme.style.space(8) + chooserHeader.height + Math.min(rows.implicitHeight, Host.Theme.style.space(134)) : 0
   property bool chooserOpen: false
   property bool settingsOpen: false
 
@@ -90,7 +88,7 @@ Item {
     return true
   }
 
-  Commons.Translations {
+  Host.Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
   }
@@ -114,14 +112,14 @@ Item {
 
   function measurement(value: real, unit: string): string {
     if (!Number.isFinite(value) || value < 0) return strings.t("sessions.unknown")
-    return strings.t(unit).arg(I18n.formatNumber(value, 1))
+    return strings.t(unit).arg(Host.Theme.formatNumber(value, 1))
   }
 
   component DiagnosticText: Text {
     width: parent.width
     color: root.foreground
-    font.family: Style.fontFamily
-    font.pixelSize: Style.fontBaseSize
+    font.family: Host.Theme.style.fontFamily
+    font.pixelSize: Host.Theme.style.fontBaseSize
     textFormat: Text.PlainText
     wrapMode: Text.Wrap
     maximumLineCount: 2
@@ -153,7 +151,7 @@ Item {
       contentItem: Item {
         Row {
           anchors.centerIn: parent
-          spacing: Style.space(3)
+          spacing: Host.Theme.style.space(3)
 
           Repeater {
             model: [8, 16, 24, 16, 8]
@@ -161,8 +159,8 @@ Item {
             Rectangle {
               required property int modelData
               anchors.verticalCenter: parent.verticalCenter
-              width: Style.space(3)
-              height: Style.space(modelData)
+              width: Host.Theme.style.space(3)
+              height: Host.Theme.style.space(modelData)
               radius: width / 2
               color: root.foreground
             }
@@ -226,7 +224,7 @@ Item {
       text: sourceToggle.text
     }
 
-    Ui.Button {
+    Host.ActionButton {
       id: autoMode
       objectName: "autoMode"
       text: strings.t("selection.auto")
@@ -244,7 +242,7 @@ Item {
     objectName: "sourceChooser"
     visible: root.chooserOpen
     anchors.top: chooserHeader.bottom
-    anchors.topMargin: Style.space(8)
+    anchors.topMargin: Host.Theme.style.space(8)
     anchors.bottom: parent.bottom
     width: root.width
     contentWidth: width
@@ -257,8 +255,8 @@ Item {
     Column {
       id: rows
 
-      width: Math.max(0, root.width - Style.space(12))
-      spacing: Style.space(6)
+      width: Math.max(0, root.width - Host.Theme.style.space(12))
+      spacing: Host.Theme.style.space(6)
 
       DiagnosticText {
         objectName: "emptyState"
@@ -276,7 +274,7 @@ Item {
 
           required property MprisPlayer modelData
           readonly property bool selected: modelData.dbusName === root.selection.selectedId
-          readonly property int inset: Style.space(5)
+          readonly property int inset: Host.Theme.style.space(5)
 
           objectName: modelData.dbusName
           width: rows.width
@@ -299,10 +297,10 @@ Item {
 
           Rectangle {
             anchors.fill: parent
-            radius: Style.cornerRadius
-            color: row.activeFocus ? Style.focusFillFor(root.foreground, Commons.Color.accent)
-              : hover.hovered ? Style.hoverFillFor(root.foreground, Commons.Color.accent)
-              : row.selected ? Style.selectedFillFor(root.foreground, Commons.Color.accent)
+            radius: Host.Theme.style.cornerRadius
+            color: row.activeFocus ? Host.Theme.style.focusFillFor(root.foreground, Host.Theme.accent)
+              : hover.hovered ? Host.Theme.style.hoverFillFor(root.foreground, Host.Theme.accent)
+              : row.selected ? Host.Theme.style.selectedFillFor(root.foreground, Host.Theme.accent)
               : "transparent"
           }
 
@@ -322,7 +320,7 @@ Item {
             x: row.inset
             y: row.inset
             width: Math.max(0, row.width - row.inset * 2)
-            spacing: Style.space(2)
+            spacing: Host.Theme.style.space(2)
 
             DiagnosticText {
               objectName: "heading"
@@ -398,8 +396,8 @@ Item {
       text: "󰒓"
       textFormat: Text.PlainText
       color: root.foreground
-      font.family: Style.fontFamily
-      font.pixelSize: Style.space(20)
+      font.family: Host.Theme.style.fontFamily
+      font.pixelSize: Host.Theme.style.space(20)
       horizontalAlignment: Text.AlignHCenter
       verticalAlignment: Text.AlignVCenter
     }
@@ -419,7 +417,7 @@ Item {
     signal commit()
 
     width: parent.width
-    implicitHeight: Style.space(30)
+    implicitHeight: Host.Theme.style.space(30)
     from: 0
     to: 100
     stepSize: 1
@@ -436,7 +434,7 @@ Item {
       x: control.leftPadding
       y: control.topPadding + (control.availableHeight - height) / 2
       width: control.availableWidth
-      height: Style.space(6)
+      height: Host.Theme.style.space(6)
       radius: height / 2
       color: "#7f7f7f"
 
@@ -450,13 +448,13 @@ Item {
     }
 
     handle: Rectangle {
-      width: Style.space(16)
+      width: Host.Theme.style.space(16)
       height: width
       radius: width / 2
       x: control.leftPadding + (control.availableWidth - width) * control.visualPosition
       y: control.topPadding + (control.availableHeight - height) / 2
       color: root.foreground
-      border.width: control.activeFocus ? Style.space(2) : 0
+      border.width: control.activeFocus ? Host.Theme.style.space(2) : 0
       border.color: "#242424"
     }
   }
@@ -467,7 +465,7 @@ Item {
     anchors.bottom: parent.bottom
     visible: root.settingsOpen
     width: root.width
-    spacing: Style.space(6)
+    spacing: Host.Theme.style.space(6)
 
     DiagnosticText {
       text: strings.t("settings.heading")
@@ -490,7 +488,7 @@ Item {
     }
 
     DiagnosticText {
-      text: strings.t("appearance.transparencyValue").arg(I18n.formatNumber(root.transparency, 0))
+      text: strings.t("appearance.transparencyValue").arg(Host.Theme.formatNumber(root.transparency, 0))
     }
 
     AppearanceSlider {
@@ -504,7 +502,7 @@ Item {
 
     DiagnosticText {
       text: root.liquidnessAvailable
-        ? strings.t("appearance.liquidnessValue").arg(I18n.formatNumber(root.liquidness, 0))
+        ? strings.t("appearance.liquidnessValue").arg(Host.Theme.formatNumber(root.liquidness, 0))
         : strings.t("appearance.liquidnessUnavailable")
     }
 
@@ -530,7 +528,7 @@ Item {
     }
 
     DiagnosticText {
-      text: strings.t("appearance.colorIntensityValue").arg(I18n.formatNumber(root.colorIntensity, 0))
+      text: strings.t("appearance.colorIntensityValue").arg(Host.Theme.formatNumber(root.colorIntensity, 0))
     }
 
     AppearanceSlider {
@@ -542,7 +540,7 @@ Item {
       onCommit: root.colorIntensityCommitted()
     }
 
-    Ui.Button {
+    Host.ActionButton {
       id: resetButton
       objectName: "resetAppearance"
       anchors.right: parent.right

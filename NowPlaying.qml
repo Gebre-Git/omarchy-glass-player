@@ -1,10 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "platform" as Host
 import QtQuick.Effects
 import Quickshell.Services.Mpris
-import qs.Commons
-import qs.Commons as Commons
 import "." as Plugin
 import "GlassColors.js" as Colors
 
@@ -47,7 +46,7 @@ Column {
   readonly property bool hasElapsed: Number.isFinite(elapsed)
 
   objectName: "nowPlaying"
-  spacing: Style.space(4)
+  spacing: Host.Theme.style.space(4)
 
   function sendTransport(target: MprisPlayer, operation: string) {
     switch (operation) {
@@ -114,7 +113,7 @@ Column {
                      : minutes + ":" + remainder
   }
 
-  Commons.Translations {
+  Host.Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
   }
@@ -124,7 +123,7 @@ Column {
     textFormat: Text.PlainText
     color: root.foreground
     font.family: "sans-serif"
-    font.pixelSize: Style.fontBaseSize
+    font.pixelSize: Host.Theme.style.fontBaseSize
     elide: Text.ElideRight
   }
 
@@ -194,13 +193,13 @@ Column {
     id: hero
 
     width: root.width
-    height: Style.space(102)
+    height: Host.Theme.style.space(102)
 
     Item {
       id: sourceRow
       anchors.top: parent.top
       anchors.right: parent.right
-      width: Style.space(46)
+      width: Host.Theme.style.space(46)
       height: width
     }
 
@@ -213,14 +212,14 @@ Column {
 
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(102)
+      width: Host.Theme.style.space(102)
       height: width
-      radius: Style.space(13)
+      radius: Host.Theme.style.space(13)
       visible: !!root.player
       clip: true
       color: {
         const hue = root.glassHue
-        const base = Style.selectedFillFor(root.foreground, Commons.Color.accent)
+        const base = Host.Theme.style.selectedFillFor(root.foreground, Host.Theme.accent)
         const tint = 0.44 * root.colorIntensity / 100 * hue.a
         return Qt.tint(base, Qt.rgba(hue.r, hue.g, hue.b, tint))
       }
@@ -232,7 +231,7 @@ Column {
         textFormat: Text.PlainText
         color: "#adc0cf"
         font.family: "sans-serif"
-        font.pixelSize: Style.space(34)
+        font.pixelSize: Host.Theme.style.space(34)
         Accessible.name: strings.t("nowPlaying.noArtwork")
       }
 
@@ -285,20 +284,20 @@ Column {
     Column {
       anchors.verticalCenter: parent.verticalCenter
       anchors.left: banner.visible ? banner.right : hero.left
-      anchors.leftMargin: banner.visible ? Style.space(20) : 0
+      anchors.leftMargin: banner.visible ? Host.Theme.style.space(20) : 0
       anchors.right: sourceRow.left
-      anchors.rightMargin: Style.space(8)
-      spacing: Style.space(4)
+      anchors.rightMargin: Host.Theme.style.space(8)
+      spacing: Host.Theme.style.space(4)
 
       TrackText {
         objectName: "nowPlayingTitle"
         text: root.player
           ? root.player.trackTitle.trim() || strings.t("nowPlaying.unknownTitle")
           : strings.t("nowPlaying.noPlayer")
-        font.pixelSize: Style.space(23)
+        font.pixelSize: Host.Theme.style.space(23)
         font.weight: Font.DemiBold
         lineHeightMode: Text.FixedHeight
-        lineHeight: Style.space(24)
+        lineHeight: Host.Theme.style.space(24)
         wrapMode: Text.Wrap
         maximumLineCount: 2
       }
@@ -308,7 +307,7 @@ Column {
         visible: root.artistName !== ""
         text: root.artistName
         color: "#d0d0d0"
-        font.pixelSize: Style.space(15)
+        font.pixelSize: Host.Theme.style.space(15)
       }
     }
   }
@@ -318,8 +317,8 @@ Column {
     implicitHeight: timeline.visible ? timeline.implicitHeight : elapsedLabel.implicitHeight
     visible: root.hasElapsed || root.hasDuration
 
-    readonly property int timeWidth: Style.space(63)
-    readonly property int gap: Style.space(8)
+    readonly property int timeWidth: Host.Theme.style.space(63)
+    readonly property int gap: Host.Theme.style.space(8)
 
     TrackText {
       id: elapsedLabel
@@ -328,7 +327,7 @@ Column {
       anchors.verticalCenter: parent.verticalCenter
       width: timeline.visible ? parent.timeWidth : parent.width
       horizontalAlignment: timeline.visible ? Text.AlignRight : Text.AlignLeft
-      font.pixelSize: Style.space(14)
+      font.pixelSize: Host.Theme.style.space(14)
       font.features: ({ tnum: 1 })
       text: root.hasElapsed
         ? root.formatTime(root.hasDuration ? timeline.shown : root.elapsed)
@@ -342,7 +341,7 @@ Column {
       anchors.verticalCenter: parent.verticalCenter
       width: parent.timeWidth
       horizontalAlignment: Text.AlignLeft
-      font.pixelSize: Style.space(14)
+      font.pixelSize: Host.Theme.style.space(14)
       font.features: ({ tnum: 1 })
       visible: timeline.hasProgress
       text: root.hasDuration ? root.formatTime(root.duration) : ""
@@ -375,14 +374,14 @@ Column {
       id: settingsTarget
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(44)
+      width: Host.Theme.style.space(44)
       height: width
     }
 
     Row {
       id: controls
       anchors.centerIn: parent
-      spacing: Style.space(16)
+      spacing: Host.Theme.style.space(16)
       visible: !!root.player
       LayoutMirroring.enabled: false
       LayoutMirroring.childrenInherit: true

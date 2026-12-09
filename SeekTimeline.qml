@@ -1,7 +1,7 @@
 import QtQuick
+import "platform" as Host
 import Quickshell.Io
 import Quickshell.Services.Mpris
-import qs.Commons
 
 Item {
   id: root
@@ -36,7 +36,7 @@ Item {
 
   objectName: "nowPlayingProgress"
   visible: hasProgress
-  implicitHeight: seekAvailable ? Style.space(44) : Style.space(12)
+  implicitHeight: seekAvailable ? Host.Theme.style.space(44) : Host.Theme.style.space(12)
 
   function targetAt(x: real): real {
     const fraction = Math.max(0, Math.min(1, (x - trackBar.x) / Math.max(1, trackBar.width)))
@@ -165,7 +165,7 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     x: root.seekAvailable ? thumb.width / 2 : 0
     width: Math.max(0, parent.width - x * 2)
-    height: Style.space(7)
+    height: Host.Theme.style.space(7)
     radius: height / 2
     color: "#66f1f4f9"
 
@@ -181,7 +181,7 @@ Item {
   Rectangle {
     id: thumb
     visible: root.seekAvailable
-    width: Style.space(22)
+    width: Host.Theme.style.space(22)
     height: width
     radius: width / 2
     x: trackBar.x + trackBar.width * (root.mirrored ? 1 - root.position : root.position) - width / 2

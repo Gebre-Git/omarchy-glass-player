@@ -1059,7 +1059,8 @@ def main(refinement_only=False):
         shutil.copy(ROOT / "tests/discovery.qml", stage / "shell.qml")
         shutil.copytree(shell_path / "Ui", stage / "Ui")
         shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "Ui")
-        for filename in ("qmldir", "BarWidget.qml", "PlayerPopup.qml", "GlassColors.js", "GlassColorPicker.qml",
+        shutil.copytree(ROOT / "platform", stage / "platform")
+        for filename in ("PlayerCard.qml", "qmldir", "BarWidget.qml", "PlayerPopup.qml", "GlassColors.js", "GlassColorPicker.qml",
                          "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml", "GlassLens.qml", "SeekTimeline.qml", "PlayerVolume.qml", "VolumeGraph.qml"):
             shutil.copy(ROOT / filename, stage)
         shutil.copy(ROOT / "tests/VolumeGraph.qml", stage / "VolumeGraph.qml")

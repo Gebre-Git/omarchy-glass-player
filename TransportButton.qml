@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "platform" as Host
 import QtQuick.Controls
 import QtQuick.Shapes
 import Quickshell.Services.Mpris
-import qs.Commons
 import "." as Plugin
 
 AbstractButton {
@@ -23,7 +23,7 @@ AbstractButton {
 
   signal activated(MprisPlayer target, string operation)
 
-  implicitWidth: Style.space(primary ? 94 : 48)
+  implicitWidth: Host.Theme.style.space(primary ? 94 : 48)
   implicitHeight: implicitWidth
   padding: 0
   hoverEnabled: true
@@ -115,7 +115,7 @@ AbstractButton {
 
     Row {
       anchors.centerIn: parent
-      spacing: Style.space(root.primary ? 7 : 2)
+      spacing: Host.Theme.style.space(root.primary ? 7 : 2)
 
       Repeater {
         model: root.primary ? root.operation === "pause" ? 0 : 1 : 2
@@ -123,8 +123,8 @@ AbstractButton {
         Shape {
           id: triangle
 
-          width: Style.space(root.primary ? 29 : 15)
-          height: Style.space(root.primary ? 34 : 19)
+          width: Host.Theme.style.space(root.primary ? 29 : 15)
+          height: Host.Theme.style.space(root.primary ? 34 : 19)
           preferredRendererType: Shape.CurveRenderer
           transform: Scale { origin.x: triangle.width / 2; xScale: root.backward ? -1 : 1 }
 
@@ -156,8 +156,8 @@ AbstractButton {
         model: root.operation === "pause" ? 2 : 0
 
         Rectangle {
-          width: Style.space(7)
-          height: Style.space(29)
+          width: Host.Theme.style.space(7)
+          height: Host.Theme.style.space(29)
           radius: width / 2
           color: root.foreground
         }
