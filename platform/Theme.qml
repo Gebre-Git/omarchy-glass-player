@@ -1,5 +1,5 @@
 pragma Singleton
-import QtQml
+import QtQuick
 import qs.Commons as Shell
 
 QtObject {
