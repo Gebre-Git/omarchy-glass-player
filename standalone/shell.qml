@@ -1,4 +1,4 @@
-//@ pragma ApplicationId io.github.gebre-git.glass-player
+//@ pragma AppId io.github.gebre-git.glass-player
 import QtQuick
 import Quickshell
 import QtCore
@@ -27,15 +27,29 @@ ShellRoot {
 
   IpcHandler {
     target: "glassPlayer"
-    function show(): bool {
+    function present(): bool {
       window.minimized = false
       window.visible = true
       const nativeWindow = card.Window.window
       if (nativeWindow) {
         nativeWindow.raise()
         nativeWindow.requestActivate()
+        if (!nativeWindow.active) presentFallback.restart()
       }
       return true
+    }
+  }
+
+  // A Wayland shortcut started without an activation token can be denied
+  // focus. Remap the same window once if the ordinary request was declined.
+  Timer {
+    id: presentFallback
+    interval: 150
+    onTriggered: {
+      if (window.visible && !card.Window.window?.active) {
+        window.visible = false
+        Qt.callLater(() => { window.visible = true })
+      }
     }
   }
 

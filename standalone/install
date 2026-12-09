@@ -32,6 +32,9 @@ def installed_paths():
 def check_runtime():
     if not shutil.which("qs"):
         sys.exit("Install Quickshell (qs), including its MPRIS and PipeWire QML modules.")
+    for tool, package in (("flock", "util-linux"), ("busctl", "systemd"), ("ps", "procps")):
+        if not shutil.which(tool):
+            sys.exit(f"Missing {tool}. Install {package} and retry.")
     qtpaths = shutil.which("qtpaths6") or "/usr/lib/qt6/bin/qtpaths"
     if not Path(qtpaths).is_file():
         return  # Some distributions omit Qt's development tools.
@@ -77,11 +80,14 @@ def remove():
     if paths and shutil.which("qs"):
         subprocess.run(["qs", "kill", "-p", str(app)], capture_output=True)
     for path in paths:
+        if path.is_relative_to(app) and not path.parent.resolve().is_relative_to(app.resolve()):
+            sys.exit(f"Installation directory changed at {path.parent}; refusing to remove outside the app.")
+    for path in paths:
         path.unlink(missing_ok=True)
     for directory in (app / "platform", app / "i18n", app):
         try:
             directory.rmdir()
-        except (FileNotFoundError, OSError):
+        except OSError:
             pass  # Keep any files added by the user.
     print("Standalone removal complete. Appearance preferences are preserved.")
 

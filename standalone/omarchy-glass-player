@@ -10,9 +10,11 @@ if [[ ! -r $app/shell.qml ]]; then
   echo "Missing $app/shell.qml. Run ./standalone/install from the project." >&2
   exit 1
 fi
-# Quickshell serializes starts for this config. Its IPC client may return
-# success with a diagnostic string while the instance is still loading.
-if [[ $(qs ipc -p "$app" call glassPlayer show 2>/dev/null) == true ]]; then
+# Serialize cold starts until the new instance has loaded its IPC handler.
+exec 9>"${XDG_RUNTIME_DIR:?A desktop login with XDG_RUNTIME_DIR is required}/omarchy-glass-player-launch.lock"
+flock -x 9
+# qs can return a diagnostic on stdout with a successful exit status.
+if [[ $(qs ipc -p "$app" call -- glassPlayer present 2>/dev/null) == true ]]; then
   exit 0
 fi
-exec qs -n -d -p "$app"
+qs -n -d -p "$app" 9>&-
