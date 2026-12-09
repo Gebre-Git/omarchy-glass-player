@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Install a self-contained runtime for the current user, or remove its files."""
 from pathlib import Path
+import json
 import os
+import select
 import shutil
 import subprocess
 import sys
@@ -45,6 +47,30 @@ def check_runtime():
             sys.exit(f"Missing {module} under {qml}. Install the corresponding Qt 6 or Quickshell QML module.")
 
 
+def stop_player():
+    # Hold a handle to the actual process: the IPC acknowledgement can arrive
+    # before Qt has finished destroying its window and file watchers.
+    listing = subprocess.run(["qs", "list", "--all", "--json"], capture_output=True, text=True)
+    if "No running instances" in listing.stdout + listing.stderr:
+        return
+    listing.check_returncode()
+    for instance in json.loads(listing.stdout):
+        if Path(instance["config_path"]) != (app / "shell.qml").resolve():
+            continue
+        try:
+            handle = os.pidfd_open(instance["pid"])
+        except ProcessLookupError:
+            continue
+        try:
+            poller = select.poll()
+            poller.register(handle, select.POLLIN)
+            subprocess.run(["qs", "kill", "--id", instance["id"]], capture_output=True)
+            if not poller.poll(5000):
+                sys.exit("The standalone player is still running. Close it and retry.")
+        finally:
+            os.close(handle)
+
+
 def install():
     check_runtime()
     previous = installed_paths()
@@ -66,6 +92,8 @@ def install():
         for dest in files:
             if dest.is_symlink() or (dest.exists() and dest not in previous):
                 sys.exit(f"Existing file at {dest}; move it before installing.")
+        if previous:
+            stop_player()
         for dest, src in files.items():
             dest.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as handle:
@@ -78,7 +106,7 @@ def install():
 def remove():
     paths = installed_paths()
     if paths and shutil.which("qs"):
-        subprocess.run(["qs", "kill", "-p", str(app)], capture_output=True)
+        stop_player()
     for path in paths:
         if path.is_relative_to(app) and not path.parent.resolve().is_relative_to(app.resolve()):
             sys.exit(f"Installation directory changed at {path.parent}; refusing to remove outside the app.")

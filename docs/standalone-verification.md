@@ -45,3 +45,11 @@ qs --version
 From a clean checkout run `./standalone/install`, move the checkout, and launch **Omarchy Glass Player** from the applications menu. Play a local file in an MPRIS-enabled app, pin it in Sources, pause and seek. Check the player's own position. Open another window, run `"$HOME/.local/bin/omarchy-glass-player"`, and check the original player returns. Set Emerald, close and relaunch, and check Settings. Finally run `"$HOME/.local/bin/omarchy-glass-player" --uninstall`. Report the desktop and display protocol along with the distro and whether the smoked fallback was readable.
 
 The final packaging check installed from a clean clone, moved the clone, validated the installed desktop entry, and launched it with `gio launch` followed by the shortcut command. Hyprland counted one matching window. Uninstall removed the command, desktop entry and runtime; the appearance file's SHA-256 fingerprint stayed the same.
+
+### Quickshell shutdown regression
+
+On December 9, PID 299686 dumped core during the installed player's uninstall check. Its attached log records a completed configuration reload at 18:32:55 and an IPC exit request at 18:34:37 EAT. The first fault frame is Qt 6.12.1's QInputMethod::commit during focus clearing and QQuickItem destruction. The stack does not identify a specific text field.
+
+To reproduce on the original standalone revision, launch a disposable copy of the bundle on Hyprland, modify its shell.qml, allow Quickshell to reload, then run `qs kill -p "$bundle"`. This reproduced SIGSEGV. Launch, present and window-manager close, and IPC shutdown without a reload, exited cleanly in comparison runs.
+
+The installed standalone disables QML file watching. Its installer waits for the previous player process to exit before changing installed files. On the fixed build, two file-change/IPC shutdown runs and a file-change/window-manager close all exited with status 0. A live upgrade from the previous release candidate, repeat launch and uninstall passed with the same appearance-file hash.

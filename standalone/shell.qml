@@ -9,6 +9,8 @@ import "GlassColors.js" as Colors
 
 ShellRoot {
   id: root
+  // Packaged QML is updated as a unit. Keep one engine generation until exit.
+  Component.onCompleted: Quickshell.watchFiles = false
   readonly property alias playerWindow: window
   readonly property var defaults: Colors.appearanceDefaults()
   Settings {
