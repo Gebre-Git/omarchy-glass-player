@@ -43,3 +43,5 @@ qs --version
 ```
 
 From a clean checkout run `./standalone/install`, move the checkout, and launch **Omarchy Glass Player** from the applications menu. Play a local file in an MPRIS-enabled app, pin it in Sources, pause and seek. Check the player's own position. Open another window, run `"$HOME/.local/bin/omarchy-glass-player"`, and check the original player returns. Set Emerald, close and relaunch, and check Settings. Finally run `"$HOME/.local/bin/omarchy-glass-player" --uninstall`. Report the desktop and display protocol along with the distro and whether the smoked fallback was readable.
+
+The final packaging check installed from a clean clone, moved the clone, validated the installed desktop entry, and launched it with `gio launch` followed by the shortcut command. Hyprland counted one matching window. Uninstall removed the command, desktop entry and runtime; the appearance file's SHA-256 fingerprint stayed the same.

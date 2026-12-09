@@ -1,8 +1,76 @@
 # Omarchy Glass Player
 
-Omarchy Glass Player adds a music-note button and a theme-native popup to the
-Omarchy Quattro bar. Click the note to open it, then click it again, press
-Escape, or click outside to dismiss it.
+One Quickshell player card controls MPRIS media sessions from either a music note beside the Omarchy clock or a standalone Linux window. Both offer source pinning, artwork, transport, seek, player volume and appearance settings.
+
+- [Install the Omarchy plugin](#install-the-omarchy-plugin) for the anchored bar popup.
+- [Install the standalone Linux app](#install-the-standalone-linux-app) for an applications-menu entry or keyboard shortcut.
+
+## Install the standalone Linux app
+
+From the repository root, run:
+
+```sh
+./standalone/install
+"$HOME/.local/bin/omarchy-glass-player"
+```
+
+You can also open **Omarchy Glass Player** from the applications menu. In your desktop's custom shortcut settings, enter the absolute path printed by the installer and choose your own key combination. Launching again presents the existing player. Escape closes Settings or Sources first, then hides the window. The window manager's Close action exits the app.
+
+**Requirements.** Use a desktop session with a user D-Bus and Quickshell with its MPRIS and PipeWire modules, Qt 6 Quick Controls, Effects and Shapes, and a Wayland or X11 Qt platform plugin. The launcher and helpers use Bash, `flock`, `busctl` and `ps`. Installation and removal also use Python 3 and standard Unix file utilities. Players need to expose MPRIS. A running PipeWire server enables per-stream volume fallback when the player can be matched uniquely.
+
+**Effects.** Standalone uses a smoked, artwork-tinted surface and keeps Liquidness disabled. The verified Hyprglass configuration targets the clock popup's layer namespace. Optional genuine blur and adjustable refraction for that popup require the matching Hyprland renderer and scoped preset. [Omarchy glass setup](prototype/README.md)
+
+The installation copies its runtime to `$XDG_DATA_HOME/omarchy-glass-player` (normally `~/.local/share/omarchy-glass-player`). You can move or remove the checkout after installation. To uninstall:
+
+```sh
+"$HOME/.local/bin/omarchy-glass-player" --uninstall
+```
+
+Uninstall preserves `$XDG_CONFIG_HOME/omarchy-glass-player/appearance.ini` (normally under `~/.config`). The clock widget uses its existing Omarchy settings separately.
+
+## Install the Omarchy plugin
+
+Run from the repository root in a terminal inside your Omarchy desktop session.
+
+```bash
+plugin_id=io.github.gebre-git.glass-player
+plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
+
+mkdir -p -- "${plugin_dir%/*}" &&
+  mkdir -- "$plugin_dir" &&
+  install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml GlassPanel.qml \
+    PlayerCard.qml PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
+    PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js GlassLens.qml "$plugin_dir/" &&
+  mkdir -p "$plugin_dir/platform" &&
+  install -m 644 platform/* "$plugin_dir/platform/" &&
+  install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
+  omarchy plugin validate "$plugin_dir" &&
+  omarchy-shell shell rescanPlugins
+```
+
+Confirm the plugin appears in the list, then enable it in the first slot
+of `centerEnd`. This places it beside the clock and preserves the order of
+existing widgets.
+
+```bash
+omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id)'
+omarchy plugin enable "$plugin_id" --section centerEnd --index 0
+omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id) | {id, enabled}'
+```
+
+For an existing installation, copy the listed QML, JavaScript, platform and translation files into the existing plugin directory. Validate the directory, then run `omarchy-shell shell reloadPlugins` to load the updated code. Enabling the widget is only needed on first installation.
+
+## Compatibility
+
+| Environment | Entry point and result |
+| --- | --- |
+| Omarchy 4.6.0-1, Hyprland 0.57.2, Wayland | Native clock popup opened before and after extraction. Standalone desktop entry launched after checkout relocation. Repeat launch produced one window. Uninstall preserved preferences. |
+| Omarchy distro, separate headless Sway 1.12 session, Wayland | Standalone ran with a private bus and no Omarchy shell. Pinned, paused and sought in real Chromium. Repeat launch restored focus. Smoked fallback rendered without Hyprglass. |
+| Garuda KDE Plasma, GNOME, X11 | Pending desktop verification. A Garuda Hyprland result should be reported separately from a Garuda KDE result. |
+
+Both tested sessions used Quickshell 0.3.2 (Omarchy build) and Qt 6.12.1. For reproduction steps and the distinction between real PipeWire measurements and fixture results, see the [verification notes](docs/standalone-verification.md).
+
+**Contributing.** Packaging fixes should install the same shared card through `standalone/bundle`. Include the install, launch and removal commands you tested. For a distro result, include desktop, Wayland/X11, Quickshell version, player, control results and which glass surface rendered. [Garuda test procedure](docs/standalone-verification.md#garuda-compatibility-check)
 
 ## Appearance
 
@@ -208,7 +276,7 @@ source only read volume.
 ## Validate
 
 Run from the repository root. These commands were checked against the installed
-Omarchy 4.5.0-3 plugin contract, Quickshell 0.3.2, and Qt 6 tools. The temporary `qs` import root
+Omarchy 4.6.0-1 plugin contract, Quickshell 0.3.2, and Qt 6 tools. The temporary `qs` import root
 lets standalone `qmllint` resolve the shell modules.
 
 ```bash
@@ -219,49 +287,24 @@ omarchy plugin validate .
   trap 'unlink "$lint_imports/qs"; rmdir -- "$lint_imports"' EXIT
   ln -s "${OMARCHY_PATH:-/usr/share/omarchy}/shell" "$lint_imports/qs"
   /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" \
-    "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
-    "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" \
-    "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml" "$PWD/SeekTimeline.qml" \
-    "$PWD/PlayerVolume.qml" "$PWD/VolumeGraph.qml" "$PWD/GlassColorPicker.qml" "$PWD/GlassLens.qml"
+    "$PWD"/*.qml "$PWD"/platform/*.qml
+)
+```
+
+To lint the standalone host with its own platform adapter, run:
+
+```bash
+(
+  set -eu
+  runtime=$(mktemp -d)
+  trap 'rm -rf -- "$runtime"' EXIT
+  standalone/bundle "$runtime"
+  /usr/lib/qt6/bin/qmllint -W 0 "$runtime"/*.qml "$runtime"/platform/*.qml
 )
 ```
 
 The manifest uses the bar-widget entry point described in the
 [Omarchy plugin development guide](https://plugins.omarchy.org/develop.html).
-
-## Install locally
-
-Run from the repository root in a terminal inside your Omarchy desktop session.
-
-```bash
-plugin_id=io.github.gebre-git.glass-player
-plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
-
-mkdir -p -- "${plugin_dir%/*}" &&
-  mkdir -- "$plugin_dir" &&
-  install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml GlassPanel.qml \
-    PlayerCard.qml PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
-    PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js GlassLens.qml "$plugin_dir/" &&
-  mkdir -p "$plugin_dir/platform" &&
-  install -m 644 platform/* "$plugin_dir/platform/" &&
-  install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
-  omarchy plugin validate "$plugin_dir" &&
-  omarchy-shell shell rescanPlugins
-```
-
-Confirm the plugin appears in the list, then enable it in the first slot
-of `centerEnd`. This places it beside the clock and preserves the order of
-existing widgets.
-
-```bash
-omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id)'
-omarchy plugin enable "$plugin_id" --section centerEnd --index 0
-omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id) | {id, enabled}'
-```
-
-To refresh your local copy, rerun both `install` commands, `omarchy plugin validate`,
-and `omarchy-shell shell rescanPlugins`. If the open popup still shows stale
-content after those steps, run `omarchy restart shell`.
 
 ## Verify on the desktop
 

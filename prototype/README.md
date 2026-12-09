@@ -32,7 +32,7 @@ refraction brought it back to the same position.
 ## Install on Omarchy 4.6
 
 Tested with the installed Hyprland 0.57.2 development headers. Install the
-[Stage 8 player](../README.md#install-locally) if it is not already installed.
+[Stage 8 player](../README.md#install-the-omarchy-plugin) if it is not already installed.
 From this repository root, build the pinned stable 0.57 source with the
 per-namespace runtime patch. Run these steps before loading the native plugin.
 
