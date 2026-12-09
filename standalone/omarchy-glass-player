@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 app=${XDG_DATA_HOME:-"$HOME/.local/share"}/omarchy-glass-player
+if [[ ${1:-} == --uninstall ]]; then exec "$app/uninstall" --remove; fi
 if ! command -v qs >/dev/null; then
   echo 'Install Quickshell (qs) with MPRIS and PipeWire support.' >&2
   exit 1
