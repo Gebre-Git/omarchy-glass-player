@@ -3,6 +3,7 @@
 import QtQuick
 
 Item {
+  required property string glassNamespace
   required property Item anchorItem
   required property QtObject bar
   property var owner

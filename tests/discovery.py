@@ -1046,7 +1046,29 @@ def verify_refined_controls(config, launch):
         on_bus(first.close)
 
 
-def main(refinement_only=False):
+def verify_standalone_preferences(config, launch):
+    player = on_bus(Fixture, FIRST, True)
+    try:
+        with launch():
+            wait_for(config, "standalone starts in Manual", lambda s: s["mode"] == "manual", method="appearance")
+            for control in ("settingsButton", "glassColorEmerald", "glassColorAutoMode"):
+                assert shell_call(config, "clickControl", control).stdout.strip() == "true"
+            wait_for(config, "Auto retains the manual swatch", lambda s:
+                     s["mode"] == "auto" and s["tint"] == "emerald", method="appearance")
+            prefs = Path(os.environ["XDG_CONFIG_HOME"]) / "omarchy-glass-player/appearance.ini"
+            deadline = time.monotonic() + 3
+            while not (prefs.exists() and "emerald" in prefs.read_text()) and time.monotonic() < deadline:
+                time.sleep(0.05)
+        with launch():
+            wait_for(config, "appearance survives a standalone restart without glass", lambda s:
+                     s["mode"] == "auto" and s["tint"] == "emerald" and not s["liquidnessAvailable"],
+                     method="appearance")
+            assert_commands((player,))
+    finally:
+        on_bus(player.close)
+
+
+def main(refinement_only=False, standalone=False):
     DBusGMainLoop(set_as_default=True)
     loop = GLib.MainLoop()
     thread = threading.Thread(target=loop.run, daemon=True)
@@ -1054,17 +1076,24 @@ def main(refinement_only=False):
 
     with tempfile.TemporaryDirectory(prefix="glass-player-test-") as tmp:
         stage = Path(tmp)
-        shell_path = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "shell"
-        (stage / "Commons").symlink_to(shell_path / "Commons", target_is_directory=True)
-        shutil.copy(ROOT / "tests/discovery.qml", stage / "shell.qml")
-        shutil.copytree(shell_path / "Ui", stage / "Ui")
-        shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "Ui")
-        shutil.copytree(ROOT / "platform", stage / "platform")
-        for filename in ("PlayerCard.qml", "qmldir", "BarWidget.qml", "PlayerPopup.qml", "GlassColors.js", "GlassColorPicker.qml",
-                         "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml", "TransportButton.qml", "GlassLens.qml", "SeekTimeline.qml", "PlayerVolume.qml", "VolumeGraph.qml"):
-            shutil.copy(ROOT / filename, stage)
+        if standalone:
+            subprocess.run([ROOT / "standalone/bundle", stage], check=True)
+            (stage / "shell.qml").rename(stage / "Standalone.qml")
+            shutil.copy(ROOT / "tests/standalone.qml", stage / "shell.qml")
+        else:
+            shell_path = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "shell"
+            (stage / "Commons").symlink_to(shell_path / "Commons", target_is_directory=True)
+            shutil.copytree(shell_path / "Ui", stage / "Ui")
+            shutil.copytree(ROOT / "platform", stage / "platform")
+            for filename in ("PlayerCard.qml", "qmldir", "BarWidget.qml", "PlayerPopup.qml", "GlassColors.js",
+                             "GlassColorPicker.qml", "PlayerSelection.qml", "PlayerSessions.qml", "NowPlaying.qml",
+                             "TransportButton.qml", "GlassLens.qml", "SeekTimeline.qml", "PlayerVolume.qml"):
+                shutil.copy(ROOT / filename, stage)
+            shutil.copy(ROOT / "tests/KeyboardPanel.qml", stage / "GlassPanel.qml")
+            shutil.copytree(ROOT / "i18n", stage / "i18n")
+            shutil.copy(ROOT / "tests/discovery.qml", stage / "shell.qml")
+        shutil.copy(ROOT / "tests/TestDriver.qml", stage)
         shutil.copy(ROOT / "tests/VolumeGraph.qml", stage / "VolumeGraph.qml")
-        shutil.copytree(ROOT / "i18n", stage / "i18n")
         runtime = stage / "runtime"
         runtime.mkdir(mode=0o700)
         config = stage / "shell.qml"
@@ -1084,6 +1113,8 @@ def main(refinement_only=False):
                     shell.terminate()
                     shell.wait(timeout=3)
 
+        if standalone:
+            verify_standalone_preferences(config, launch)
         verify_refined_controls(config, launch)
         if not refinement_only:
             verify_discovery(config, launch)
@@ -1103,7 +1134,7 @@ def main(refinement_only=False):
 
 if __name__ == "__main__":
     if "--private-bus" in sys.argv[1:]:
-        main(refinement_only="--refinement" in sys.argv[1:])
+        main(refinement_only="--refinement" in sys.argv[1:], standalone="--standalone" in sys.argv[1:])
     else:
         os.execvp("dbus-run-session", [
             "dbus-run-session", "--", sys.executable, __file__, "--private-bus", *sys.argv[1:],

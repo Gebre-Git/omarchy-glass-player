@@ -2,9 +2,10 @@ import QtQml
 import Quickshell.Io
 
 QtObject {
+  id: strings
   required property url directory
   readonly property FileView catalog: FileView {
-    path: directory + "/en.json"
+    path: strings.directory + "/en.json"
     blockLoading: true
   }
   readonly property var messages: JSON.parse(catalog.text() || "{}")

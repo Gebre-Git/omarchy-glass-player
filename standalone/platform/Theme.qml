@@ -3,7 +3,7 @@ import QtQuick
 
 QtObject {
   id: theme
-  readonly property QtObject style: theme
+  readonly property alias style: theme
   readonly property color accent: "#b5cfea"
   readonly property string fontFamily: "sans-serif"
   readonly property int fontBaseSize: 14

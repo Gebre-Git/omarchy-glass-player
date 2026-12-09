@@ -1,1 +1,2 @@
 singleton PlayerSelection 1.0 PlayerSelection.qml
+PlayerCard 1.0 PlayerCard.qml

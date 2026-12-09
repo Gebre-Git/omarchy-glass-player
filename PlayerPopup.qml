@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell.Io
-import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
 import "." as Plugin
@@ -72,10 +71,10 @@ Panel {
     }
   }
 
-  KeyboardPanel {
+  Plugin.GlassPanel {
     id: panel
 
-    WlrLayershell.namespace: root.glassNamespace
+    glassNamespace: root.glassNamespace
 
     // This Omarchy build parents the key catcher to the card's content holder.
     readonly property BorderSurface glassCard: keys.parent?.parent as BorderSurface

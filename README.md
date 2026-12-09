@@ -239,7 +239,7 @@ plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
-  install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
+  install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml GlassPanel.qml \
     PlayerCard.qml PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
     PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js GlassLens.qml "$plugin_dir/" &&
   mkdir -p "$plugin_dir/platform" &&

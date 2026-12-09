@@ -162,6 +162,7 @@ Item {
 
   Rectangle {
     id: trackBar
+    objectName: "seekRail"
     anchors.verticalCenter: parent.verticalCenter
     x: root.seekAvailable ? thumb.width / 2 : 0
     width: Math.max(0, parent.width - x * 2)

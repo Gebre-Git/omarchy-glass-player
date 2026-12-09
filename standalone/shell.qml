@@ -9,6 +9,7 @@ import "GlassColors.js" as Colors
 
 ShellRoot {
   id: root
+  readonly property alias playerWindow: window
   readonly property var defaults: Colors.appearanceDefaults()
   Settings {
     id: prefs
@@ -87,7 +88,7 @@ ShellRoot {
         onAppearanceReset: prefs.reset()
         focus: true
         Keys.onEscapePressed: {
-          if (!view.closeSettings() && !view.dismissChooser()) Qt.quit()
+          if (!view.closeSettings() && !view.dismissChooser()) window.visible = false
         }
       }
     }
