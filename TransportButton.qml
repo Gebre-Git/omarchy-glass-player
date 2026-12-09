@@ -1,10 +1,11 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "platform" as Host
 import QtQuick.Controls
 import QtQuick.Shapes
 import Quickshell.Services.Mpris
-import qs.Commons
+import "." as Plugin
 
 AbstractButton {
   id: root
@@ -22,7 +23,7 @@ AbstractButton {
 
   signal activated(MprisPlayer target, string operation)
 
-  implicitWidth: Style.space(primary ? 54 : 42)
+  implicitWidth: Host.Theme.style.space(primary ? 94 : 48)
   implicitHeight: implicitWidth
   padding: 0
   hoverEnabled: true
@@ -89,61 +90,75 @@ AbstractButton {
     root.finishActivation()
   }
 
-  background: Rectangle {
-    radius: width / 2
-    border.width: root.activeFocus ? 2 : root.primary && root.enabled ? 1 : 0
-    border.color: root.activeFocus ? root.foreground : "#55ffffff"
-    color: !root.enabled ? "transparent"
-      : (root.pressed || root.heldKey !== 0) ? "#60ffffff"
-      : root.hovered || root.activeFocus ? "#42ffffff"
-      : root.primary ? "#27ffffff" : "transparent"
+  background: Item {
+    Plugin.GlassLens {
+      anchors.fill: parent
+      visible: root.primary
+      lit: root.hovered
+      held: root.pressed || root.heldKey !== 0
+      keyboardFocus: root.activeFocus
+    }
+
+    Rectangle {
+      anchors.fill: parent
+      visible: !root.primary && root.enabled
+      radius: width / 2
+      border.width: root.activeFocus ? 1 : 0
+      border.color: root.foreground
+      color: root.pressed || root.heldKey !== 0 ? "#40ffffff"
+        : root.hovered || root.activeFocus ? "#25ffffff" : "transparent"
+    }
   }
 
   contentItem: Item {
-    opacity: root.enabled ? root.primary || root.hovered || root.activeFocus ? 1 : 0.78 : 0.3
+    opacity: root.enabled ? 1 : 0.3
 
-    Item {
-      id: icon
-
+    Row {
       anchors.centerIn: parent
-      width: Style.space(root.primary ? 21 : 17)
-      height: width
+      spacing: Host.Theme.style.space(root.primary ? 7 : 2)
 
-      Shape {
-        anchors.fill: parent
-        visible: root.operation !== "pause"
-        antialiasing: true
+      Repeater {
+        model: root.primary ? root.operation === "pause" ? 0 : 1 : 2
 
-        ShapePath {
-          strokeWidth: -1
-          fillColor: root.foreground
-          startX: icon.width * (root.backward ? 0.87 : 0.23)
-          startY: icon.height * 0.12
-          PathLine { x: icon.width * (root.backward ? 0.28 : 0.87); y: icon.height * 0.5 }
-          PathLine { x: icon.width * (root.backward ? 0.87 : 0.23); y: icon.height * 0.88 }
+        Shape {
+          id: triangle
+
+          width: Host.Theme.style.space(root.primary ? 29 : 15)
+          height: Host.Theme.style.space(root.primary ? 34 : 19)
+          preferredRendererType: Shape.CurveRenderer
+          transform: Scale { origin.x: triangle.width / 2; xScale: root.backward ? -1 : 1 }
+
+          ShapePath {
+            strokeWidth: -1
+            fillColor: root.foreground
+            startX: triangle.width * 0.22
+            startY: triangle.height * 0.09
+            PathLine { x: triangle.width * 0.88; y: triangle.height * 0.43 }
+            PathQuad {
+              controlX: triangle.width * 1.02; controlY: triangle.height * 0.5
+              x: triangle.width * 0.88; y: triangle.height * 0.57
+            }
+            PathLine { x: triangle.width * 0.22; y: triangle.height * 0.91 }
+            PathQuad {
+              controlX: triangle.width * 0.05; controlY: triangle.height
+              x: triangle.width * 0.05; y: triangle.height * 0.82
+            }
+            PathLine { x: triangle.width * 0.05; y: triangle.height * 0.18 }
+            PathQuad {
+              controlX: triangle.width * 0.05; controlY: 0
+              x: triangle.width * 0.22; y: triangle.height * 0.09
+            }
+          }
         }
-      }
-
-      Rectangle {
-        visible: !root.primary
-        x: root.backward ? icon.width * 0.13 : icon.width * 0.87 - width
-        y: icon.height * 0.12
-        width: Style.space(2)
-        height: icon.height * 0.76
-        radius: width / 2
-        color: root.foreground
       }
 
       Repeater {
         model: root.operation === "pause" ? 2 : 0
 
         Rectangle {
-          required property int index
-          x: icon.width * (0.22 + index * 0.35)
-          y: icon.height * 0.13
-          width: icon.width * 0.20
-          height: icon.height * 0.74
-          radius: Style.space(1)
+          width: Host.Theme.style.space(7)
+          height: Host.Theme.style.space(29)
+          radius: width / 2
           color: root.foreground
         }
       }

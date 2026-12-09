@@ -1,9 +1,8 @@
 import QtQuick
+import "platform" as Host
 import QtQuick.Controls
 import Quickshell.Io
 import Quickshell.Services.Mpris
-import qs.Commons
-import qs.Commons as Commons
 import "." as Plugin
 
 Column {
@@ -48,9 +47,9 @@ Column {
 
   objectName: "playerVolume"
   visible: !!player
-  spacing: Style.space(2)
+  spacing: Host.Theme.style.space(2)
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  Host.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   Plugin.VolumeGraph {
     id: graph
@@ -238,7 +237,7 @@ Column {
     width: parent.width
     color: "#d0d0d0"
     font.family: "sans-serif"
-    font.pixelSize: Style.space(12)
+    font.pixelSize: Host.Theme.style.space(12)
     textFormat: Text.PlainText
     text: root.validVolume(root.shown)
       ? strings.t("volume.percent").arg(root.label).arg(Math.round(root.shown * 100))
@@ -252,7 +251,7 @@ Column {
     readonly property real fraction: root.validVolume(root.shown) ? Math.min(1, root.shown) : 0
 
     width: parent.width
-    height: Style.space(26)
+    height: Host.Theme.style.space(26)
     activeFocusOnTab: root.adjustable
     Keys.onLeftPressed: root.stepVolume(control.mirrored ? 0.05 : -0.05)
     Keys.onRightPressed: root.stepVolume(control.mirrored ? -0.05 : 0.05)
@@ -271,10 +270,10 @@ Column {
 
     Rectangle {
       id: rail
-      x: Style.space(6)
+      x: Host.Theme.style.space(6)
       width: Math.max(0, parent.width - x * 2)
       anchors.verticalCenter: parent.verticalCenter
-      height: Style.space(3)
+      height: Host.Theme.style.space(3)
       radius: height / 2
       color: "#65b0b0b0"
 
@@ -290,7 +289,7 @@ Column {
 
     Rectangle {
       id: thumb
-      width: Style.space(control.activeFocus || hover.hovered ? 12 : 9)
+      width: Host.Theme.style.space(control.activeFocus || hover.hovered ? 12 : 9)
       height: width
       radius: width / 2
       x: rail.x + rail.width * (control.mirrored ? 1 - control.fraction : control.fraction) - width / 2

@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Install a self-contained runtime for the current user, or remove its files."""
+from pathlib import Path
+import json
+import os
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ID = "io.github.gebre-git.glass-player"
+NAME = "omarchy-glass-player"
+data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+app = data / NAME
+command = Path.home() / ".local/bin" / NAME
+desktop = data / "applications" / (ID + ".desktop")
+receipt = app / "installed-files"
+source = Path(__file__).resolve().parent
+
+
+def installed_paths():
+    paths = set()
+    if receipt.exists():
+        for name in receipt.read_text().splitlines():
+            rel = Path(name)
+            if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+                sys.exit("Invalid installation receipt")
+            paths.add(app / rel)
+        paths.update((command, desktop, receipt))
+    return paths
+
+
+def check_runtime():
+    if not shutil.which("qs"):
+        sys.exit("Install Quickshell (qs), including its MPRIS and PipeWire QML modules.")
+    for tool, package in (("flock", "util-linux"), ("busctl", "systemd"), ("ps", "procps")):
+        if not shutil.which(tool):
+            sys.exit(f"Missing {tool}. Install {package} and retry.")
+    qtpaths = shutil.which("qtpaths6") or "/usr/lib/qt6/bin/qtpaths"
+    if not Path(qtpaths).is_file():
+        return  # Some distributions omit Qt's development tools.
+    qml = Path(subprocess.check_output([qtpaths, "--query", "QT_INSTALL_QML"], text=True).strip())
+    for module in ("QtQuick/Controls", "QtQuick/Effects", "QtQuick/Shapes", "QtCore",
+                   "Quickshell/Services/Mpris", "Quickshell/Services/Pipewire"):
+        if not (qml / module / "qmldir").is_file():
+            sys.exit(f"Missing {module} under {qml}. Install the corresponding Qt 6 or Quickshell QML module.")
+
+
+def stop_player():
+    # Hold a handle to the actual process: the IPC acknowledgement can arrive
+    # before Qt has finished destroying its window and file watchers.
+    listing = subprocess.run(["qs", "list", "--all", "--json"], capture_output=True, text=True)
+    if "No running instances" in listing.stdout + listing.stderr:
+        return
+    listing.check_returncode()
+    for instance in json.loads(listing.stdout):
+        if Path(instance["config_path"]) != (app / "shell.qml").resolve():
+            continue
+        try:
+            handle = os.pidfd_open(instance["pid"])
+        except ProcessLookupError:
+            continue
+        try:
+            poller = select.poll()
+            poller.register(handle, select.POLLIN)
+            subprocess.run(["qs", "kill", "--id", instance["id"]], capture_output=True)
+            if not poller.poll(5000):
+                sys.exit("The standalone player is still running. Close it and retry.")
+        finally:
+            os.close(handle)
+
+
+def install():
+    check_runtime()
+    previous = installed_paths()
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp)
+        subprocess.run([source / "bundle", stage], check=True)
+        shutil.copy2(__file__, stage / "uninstall")
+        files = {app / p.relative_to(stage): p for p in stage.rglob("*") if p.is_file()}
+        (stage / "receipt").write_text("".join(str(p.relative_to(app)) + "\n" for p in sorted(files)))
+        files[receipt] = stage / "receipt"
+        files[command] = source / NAME
+        # Desktop Exec follows freedesktop quoting and field-code rules.
+        path = str(command).replace("%", "%%")
+        for char in ('\\', '"', '`', '$'):
+            path = path.replace(char, '\\' + char)
+        entry = (source / (ID + ".desktop")).read_text()
+        (stage / "entry").write_text(entry.replace("Exec=" + NAME, 'Exec="' + path.replace('\\', '\\\\') + '"'))
+        files[desktop] = stage / "entry"
+        for dest in files:
+            if dest.is_symlink() or (dest.exists() and dest not in previous):
+                sys.exit(f"Existing file at {dest}; move it before installing.")
+        if previous:
+            stop_player()
+        for dest, src in files.items():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as handle:
+                replacement = Path(handle.name)
+            shutil.copy2(src, replacement)
+            replacement.replace(dest)
+    print(f"Installed {command}")
+
+
+def remove():
+    paths = installed_paths()
+    if paths and shutil.which("qs"):
+        stop_player()
+    for path in paths:
+        if path.is_relative_to(app) and not path.parent.resolve().is_relative_to(app.resolve()):
+            sys.exit(f"Installation directory changed at {path.parent}; refusing to remove outside the app.")
+    for path in paths:
+        path.unlink(missing_ok=True)
+    for directory in (app / "platform", app / "i18n", app):
+        try:
+            directory.rmdir()
+        except OSError:
+            pass  # Keep any files added by the user.
+    print("Standalone removal complete. Appearance preferences are preserved.")
+
+
+if sys.argv[1:] == ["--remove"]:
+    remove()
+elif not sys.argv[1:] and Path(__file__).name == "install":
+    install()
+else:
+    sys.exit("Use standalone/install or omarchy-glass-player --uninstall")

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -eu
+app=${XDG_DATA_HOME:-"$HOME/.local/share"}/omarchy-glass-player
+if [[ ${1:-} == --uninstall ]]; then exec "$app/uninstall" --remove; fi
+if ! command -v qs >/dev/null; then
+  echo 'Install Quickshell (qs) with MPRIS and PipeWire support.' >&2
+  exit 1
+fi
+if [[ ! -r $app/shell.qml ]]; then
+  echo "Missing $app/shell.qml. Run ./standalone/install from the project." >&2
+  exit 1
+fi
+# Serialize cold starts until the new instance has loaded its IPC handler.
+exec 9>"${XDG_RUNTIME_DIR:?A desktop login with XDG_RUNTIME_DIR is required}/omarchy-glass-player-launch.lock"
+flock -x 9
+# qs can return a diagnostic on stdout with a successful exit status.
+if [[ $(qs ipc -p "$app" call -- glassPlayer present 2>/dev/null) == true ]]; then
+  exit 0
+fi
+qs -n -d -p "$app" 9>&-

@@ -1,16 +1,85 @@
 # Omarchy Glass Player
 
-Omarchy Glass Player adds a music-note button and a theme-native popup to the
-Omarchy Quattro bar. Click the note to open it, then click it again, press
-Escape, or click outside to dismiss it.
+One Quickshell player card controls MPRIS media sessions from either a music note beside the Omarchy clock or a standalone Linux window. Both offer source pinning, artwork, transport, seek, player volume and appearance settings.
+
+- [Install the Omarchy plugin](#install-the-omarchy-plugin) for the anchored bar popup.
+- [Install the standalone Linux app](#install-the-standalone-linux-app) for an applications-menu entry or keyboard shortcut.
+
+## Install the standalone Linux app
+
+From the repository root, run:
+
+```sh
+./standalone/install
+"$HOME/.local/bin/omarchy-glass-player"
+```
+
+You can also open **Omarchy Glass Player** from the applications menu. In your desktop's custom shortcut settings, enter the absolute path printed by the installer and choose your own key combination. Launching again presents the existing player. Escape closes Settings or Sources first, then hides the window. The window manager's Close action exits the app.
+
+**Requirements.** Use a desktop session with a user D-Bus and Quickshell with its MPRIS and PipeWire modules, Qt 6 Quick Controls, Effects and Shapes, and a Wayland or X11 Qt platform plugin. The launcher and helpers use Bash, `flock`, `busctl` and `ps`. Installation and removal also use Python 3 and standard Unix file utilities. Players need to expose MPRIS. A running PipeWire server enables per-stream volume fallback when the player can be matched uniquely.
+
+**Effects.** Standalone uses a smoked, artwork-tinted surface and keeps Liquidness disabled. The verified Hyprglass configuration targets the clock popup's layer namespace. Optional genuine blur and adjustable refraction for that popup require the matching Hyprland renderer and scoped preset. [Omarchy glass setup](prototype/README.md)
+
+The installation copies its runtime to `$XDG_DATA_HOME/omarchy-glass-player` (normally `~/.local/share/omarchy-glass-player`). You can move or remove the checkout after installation. To uninstall:
+
+```sh
+"$HOME/.local/bin/omarchy-glass-player" --uninstall
+```
+
+Uninstall preserves `$XDG_CONFIG_HOME/omarchy-glass-player/appearance.ini` (normally under `~/.config`). The clock widget uses its existing Omarchy settings separately.
+
+## Install the Omarchy plugin
+
+Run from the repository root in a terminal inside your Omarchy desktop session.
+
+```bash
+plugin_id=io.github.gebre-git.glass-player
+plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
+
+mkdir -p -- "${plugin_dir%/*}" &&
+  mkdir -- "$plugin_dir" &&
+  install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml GlassPanel.qml \
+    PlayerCard.qml PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
+    PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js GlassLens.qml "$plugin_dir/" &&
+  mkdir -p "$plugin_dir/platform" &&
+  install -m 644 platform/* "$plugin_dir/platform/" &&
+  install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
+  omarchy plugin validate "$plugin_dir" &&
+  omarchy-shell shell rescanPlugins
+```
+
+Confirm the plugin appears in the list, then enable it in the first slot
+of `centerEnd`. This places it beside the clock and preserves the order of
+existing widgets.
+
+```bash
+omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id)'
+omarchy plugin enable "$plugin_id" --section centerEnd --index 0
+omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id) | {id, enabled}'
+```
+
+For an existing installation, copy the listed QML, JavaScript, platform and translation files into the existing plugin directory. Validate the directory, then run `omarchy-shell shell reloadPlugins` to load the updated code. Enabling the widget is only needed on first installation.
+
+## Compatibility
+
+| Environment | Entry point and result |
+| --- | --- |
+| Omarchy 4.6.0-1, Hyprland 0.57.2, Wayland | Native clock popup opened before and after extraction. Standalone desktop entry launched after checkout relocation. Repeat launch produced one window. Uninstall preserved preferences. |
+| Omarchy distro, separate headless Sway 1.12 session, Wayland | Standalone ran with a private bus and no Omarchy shell. Pinned, paused and sought in real Chromium. Repeat launch restored focus. Smoked fallback rendered without Hyprglass. |
+| Garuda KDE Plasma, GNOME, X11 | Pending desktop verification. A Garuda Hyprland result should be reported separately from a Garuda KDE result. |
+
+Both tested sessions used Quickshell 0.3.2 (Omarchy build) and Qt 6.12.1. For reproduction steps and the distinction between real PipeWire measurements and fixture results, see the [verification notes](docs/standalone-verification.md).
+
+**Contributing.** Packaging fixes should install the same shared card through `standalone/bundle`. Include the install, launch and removal commands you tested. For a distro result, include desktop, Wayland/X11, Quickshell version, player, control results and which glass surface rendered. [Garuda test procedure](docs/standalone-verification.md#garuda-compatibility-check)
 
 ## Appearance
 
-Open the music note beside the clock and select the gear to the right of
-**Player volume**. From the transport controls, Tab moves through the source chooser, the
-adjustable volume slider, and the gear. Use the arrow keys to change volume
-in five-point steps. Press Enter or Space on the gear to open Appearance,
-then Tab to its controls. Escape closes Appearance first, then the popup.
+Open the music note beside the clock and use the gear beside transport to
+open **Settings**. Player Volume comes first, followed by Appearance. From
+transport, Tab moves to the waveform and then the gear. Space opens the
+focused control. Tab from the open gear to volume and use the arrow keys
+to adjust it in five-point steps. Escape closes Settings or the source
+chooser first, then the popup.
 
 Higher values reveal more of the live backdrop. The slider previews the
 change while you drag and saves on release. Keyboard adjustments save as
@@ -81,16 +150,39 @@ keyboard volume changes. Pinning and returning to Auto kept the source
 chooser label in sync. Reset restored all five appearance defaults and
 added zero playback, seek, or volume commands to the fixture log.
 
+### Glass control refinement
+
+A same-scale comparison on the installed desktop used a 150 × 83 Chromium
+thumbnail, the same 540 logical px popup width, a 1.25 display scale, and
+the same diagonal backdrop. The square tile filled to its corners. Both
+timestamps aligned with the 7 px rail, which transmitted the light/dark
+edge. The 94 px button showed its top and bottom reflections on the
+stationary backdrop. The title and controls remained readable on a busy
+Chromium page. Auto tint still sampled the original artwork.
+
+A controllable MPRIS session recorded zero commands when opening Sources,
+pinning the session, or opening Settings. Keyboard volume moved the fixture
+from 62% to 67%, and a pointer drag finished at 68%. The inline rail sent
+one seek on release to 89.411 seconds. Previous, Pause, Next, and Play each
+sent one command. Escape closed Settings and then the popup. Reset
+Appearance restored the five defaults without adding media commands.
+
+The focused private-bus command is `python tests/discovery.py --refinement`.
+On the tested Quickshell build its offscreen IPC target was unavailable, so
+the interactions above were verified on the installed popup using the same
+MPRIS fixture.
+
 ## Now Playing
 
 The view reads the selected session's title, artist or channel, source, and
-artwork. Long titles wrap to two lines. Square covers and wide thumbnails keep
-their original proportions. Artwork uses local file URLs or supported inline
-images, with a fallback while loading or when unavailable. The plugin makes no
+artwork. Long titles wrap to two lines inside a fixed-height header. The square
+tile uses a centered cover crop and rounded corners. The Auto sampler reads the
+uncropped artwork. Artwork uses local file URLs or supported inline images,
+with a same-size fallback while loading or when unavailable. The plugin makes no
 network requests for artwork.
 
 Elapsed time and duration are displayed as `m:ss` or `h:mm:ss`. A known positive
-duration and a usable position enable the progress bar and remaining time.
+duration and a usable position show elapsed and total time on the rail’s centerline.
 With zero or missing duration, the popup displays the elapsed time alone when
 available. The counter updates while the open popup follows a playing track.
 A pause freezes it, and a seek or reopening reads the current Quickshell
@@ -128,8 +220,8 @@ same.
 
 With a usable position, a finite positive duration, and MPRIS seek capability,
 the timeline has a draggable thumb. Click the rail or drag to preview a
-timestamp. The elapsed and remaining times follow the pointer until release,
-when the plugin sends one seek. Paused playback stays paused. Known-duration
+timestamp. Elapsed time follows the pointer until release, when the plugin sends
+one seek. The total duration stays fixed to the right of the timeline. Paused playback stays paused. Known-duration
 tracks without seeking keep their read-only progress. Missing or zero duration
 leaves the elapsed time visible when the player supplies a position.
 
@@ -142,7 +234,7 @@ within 1.5 seconds when a seek goes unconfirmed.
 
 ## Player volume
 
-The bottom slider reads the volume for the session shown in Now Playing. The
+The first slider in Settings reads the volume for the session shown in Now Playing. The
 percentage follows adjustments and external changes. You can adjust from
 0% through 100%. Higher values reported by a player are preserved until you
 adjust the slider.
@@ -167,7 +259,7 @@ source only read volume.
   player that's already playing. Tracking continues while the popup is closed.
   The selected player keeps its selection when paused. Changes to track
   metadata, artwork, position, and volume leave the selection alone.
-- Open **Sources** and click a row to pin that exact D-Bus session. The popup shows either
+- Open the waveform chooser and click a row to pin that exact D-Bus session. The chooser shows either
   “Auto follows …” or “Pinned …” and marks the chosen row. Click **Auto** to
   return to the choice kept up to date in the background. Selection only changes
   what the plugin follows.
@@ -184,7 +276,7 @@ source only read volume.
 ## Validate
 
 Run from the repository root. These commands were checked against the installed
-Omarchy 4.5.0-3 plugin contract, Quickshell 0.3.2, and Qt 6 tools. The temporary `qs` import root
+Omarchy 4.6.0-1 plugin contract, Quickshell 0.3.2, and Qt 6 tools. The temporary `qs` import root
 lets standalone `qmllint` resolve the shell modules.
 
 ```bash
@@ -195,47 +287,24 @@ omarchy plugin validate .
   trap 'unlink "$lint_imports/qs"; rmdir -- "$lint_imports"' EXIT
   ln -s "${OMARCHY_PATH:-/usr/share/omarchy}/shell" "$lint_imports/qs"
   /usr/lib/qt6/bin/qmllint -W 0 -I "$lint_imports" \
-    "$PWD/BarWidget.qml" "$PWD/PlayerPopup.qml" \
-    "$PWD/PlayerSessions.qml" "$PWD/PlayerSelection.qml" \
-    "$PWD/NowPlaying.qml" "$PWD/TransportButton.qml" "$PWD/SeekTimeline.qml" \
-    "$PWD/PlayerVolume.qml" "$PWD/VolumeGraph.qml" "$PWD/GlassColorPicker.qml"
+    "$PWD"/*.qml "$PWD"/platform/*.qml
+)
+```
+
+To lint the standalone host with its own platform adapter, run:
+
+```bash
+(
+  set -eu
+  runtime=$(mktemp -d)
+  trap 'rm -rf -- "$runtime"' EXIT
+  standalone/bundle "$runtime"
+  /usr/lib/qt6/bin/qmllint -W 0 "$runtime"/*.qml "$runtime"/platform/*.qml
 )
 ```
 
 The manifest uses the bar-widget entry point described in the
 [Omarchy plugin development guide](https://plugins.omarchy.org/develop.html).
-
-## Install locally
-
-Run from the repository root in a terminal inside your Omarchy desktop session.
-
-```bash
-plugin_id=io.github.gebre-git.glass-player
-plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
-
-mkdir -p -- "${plugin_dir%/*}" &&
-  mkdir -- "$plugin_dir" &&
-  install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml \
-    PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
-    PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js "$plugin_dir/" &&
-  install -D -m 644 i18n/en.json "$plugin_dir/i18n/en.json" &&
-  omarchy plugin validate "$plugin_dir" &&
-  omarchy-shell shell rescanPlugins
-```
-
-Confirm the plugin appears in the list, then enable it in the first slot
-of `centerEnd`. This places it beside the clock and preserves the order of
-existing widgets.
-
-```bash
-omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id)'
-omarchy plugin enable "$plugin_id" --section centerEnd --index 0
-omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id) | {id, enabled}'
-```
-
-To refresh your local copy, rerun both `install` commands, `omarchy plugin validate`,
-and `omarchy-shell shell rescanPlugins`. If the open popup still shows stale
-content after those steps, run `omarchy restart shell`.
 
 ## Verify on the desktop
 

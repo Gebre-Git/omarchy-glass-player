@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Assemble either a development probe or an installed runtime from the same sources.
+set -eu
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+dest=${1:?provide an empty runtime directory}
+mkdir -p -- "$dest/platform" "$dest/i18n"
+cd -- "$root"
+install -m644 qmldir GlassColors.js Player{Card,Selection,Sessions,Volume}.qml VolumeGraph.qml \
+  NowPlaying.qml TransportButton.qml SeekTimeline.qml Glass{Lens,ColorPicker}.qml standalone/shell.qml "$dest/"
+install -m644 standalone/platform/* "$dest/platform/"
+install -m644 i18n/en.json "$dest/i18n/"

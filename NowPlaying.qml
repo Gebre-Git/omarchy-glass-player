@@ -1,9 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "platform" as Host
+import QtQuick.Effects
 import Quickshell.Services.Mpris
-import qs.Commons
-import qs.Commons as Commons
 import "." as Plugin
 import "GlassColors.js" as Colors
 
@@ -18,6 +18,7 @@ Column {
   required property color glassHue
   required property int colorIntensity
   property alias sourceSlot: sourceRow
+  property alias settingsSlot: settingsTarget
 
   readonly property bool transportPlaying: player?.isPlaying ?? false
   readonly property bool canPlay: player?.canPlay ?? false
@@ -45,7 +46,7 @@ Column {
   readonly property bool hasElapsed: Number.isFinite(elapsed)
 
   objectName: "nowPlaying"
-  spacing: Style.space(4)
+  spacing: Host.Theme.style.space(4)
 
   function sendTransport(target: MprisPlayer, operation: string) {
     switch (operation) {
@@ -112,7 +113,7 @@ Column {
                      : minutes + ":" + remainder
   }
 
-  Commons.Translations {
+  Host.Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
   }
@@ -122,7 +123,7 @@ Column {
     textFormat: Text.PlainText
     color: root.foreground
     font.family: "sans-serif"
-    font.pixelSize: Style.fontBaseSize
+    font.pixelSize: Host.Theme.style.fontBaseSize
     elide: Text.ElideRight
   }
 
@@ -133,7 +134,6 @@ Column {
     property var hueResult: null
 
     anchors.fill: parent
-    anchors.margins: Style.space(3)
     source: modelData.url
     visible: status === Image.Ready && !!root.artworkRequest
       && modelData.player === root.artworkRequest.player
@@ -189,11 +189,19 @@ Column {
     }
   }
 
-  Row {
+  Item {
     id: hero
 
     width: root.width
-    spacing: root.player ? Style.space(14) : 0
+    height: Host.Theme.style.space(102)
+
+    Item {
+      id: sourceRow
+      anchors.top: parent.top
+      anchors.right: parent.right
+      width: Host.Theme.style.space(46)
+      height: width
+    }
 
     Rectangle {
       id: banner
@@ -202,23 +210,64 @@ Column {
       property CoverImage currentImage: null
       readonly property bool ready: currentImage?.visible ?? false
 
-      width: Style.space(96)
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: Host.Theme.style.space(102)
       height: width
-      radius: Style.space(8)
+      radius: Host.Theme.style.space(13)
       visible: !!root.player
       clip: true
       color: {
         const hue = root.glassHue
-        const base = Style.selectedFillFor(root.foreground, Commons.Color.accent)
+        const base = Host.Theme.style.selectedFillFor(root.foreground, Host.Theme.accent)
         const tint = 0.44 * root.colorIntensity / 100 * hue.a
         return Qt.tint(base, Qt.rgba(hue.r, hue.g, hue.b, tint))
       }
 
-      TrackText {
+      Text {
         anchors.centerIn: parent
-        horizontalAlignment: Text.AlignHCenter
         visible: !banner.ready
-        text: strings.t("nowPlaying.noArtwork")
+        text: "♪"
+        textFormat: Text.PlainText
+        color: "#adc0cf"
+        font.family: "sans-serif"
+        font.pixelSize: Host.Theme.style.space(34)
+        Accessible.name: strings.t("nowPlaying.noArtwork")
+      }
+
+      Rectangle {
+        id: tileMask
+
+        anchors.fill: parent
+        radius: banner.radius
+        visible: false
+        color: "white"
+        antialiasing: true
+        layer.enabled: true
+      }
+
+      ShaderEffectSource {
+        anchors.fill: parent
+        sourceItem: banner.currentImage
+        hideSource: true
+        visible: banner.ready
+        sourceRect: {
+          const image = banner.currentImage
+          if (!image) return Qt.rect(0, 0, 0, 0)
+          const edge = Math.min(image.paintedWidth, image.paintedHeight)
+          return Qt.rect((image.width - edge) / 2, (image.height - edge) / 2, edge, edge)
+        }
+
+        // Crop the displayed texture while leaving the original image
+        // available to the artwork sampler.
+        layer.enabled: visible
+        layer.effect: MultiEffect {
+          autoPaddingEnabled: false
+          maskEnabled: true
+          maskSource: tileMask
+          maskThresholdMin: 0.5
+          maskSpreadAtMin: 1
+        }
       }
 
       Repeater {
@@ -234,24 +283,21 @@ Column {
 
     Column {
       anchors.verticalCenter: parent.verticalCenter
-      width: Math.max(0, hero.width - (root.player ? banner.width + hero.spacing : 0))
-      spacing: Style.space(4)
-
-      Item {
-        id: sourceRow
-        width: parent.width
-        height: childrenRect.height
-      }
+      anchors.left: banner.visible ? banner.right : hero.left
+      anchors.leftMargin: banner.visible ? Host.Theme.style.space(20) : 0
+      anchors.right: sourceRow.left
+      anchors.rightMargin: Host.Theme.style.space(8)
+      spacing: Host.Theme.style.space(4)
 
       TrackText {
         objectName: "nowPlayingTitle"
         text: root.player
           ? root.player.trackTitle.trim() || strings.t("nowPlaying.unknownTitle")
           : strings.t("nowPlaying.noPlayer")
-        font.pixelSize: Style.space(21)
+        font.pixelSize: Host.Theme.style.space(23)
         font.weight: Font.DemiBold
         lineHeightMode: Text.FixedHeight
-        lineHeight: Style.space(21)
+        lineHeight: Host.Theme.style.space(24)
         wrapMode: Text.Wrap
         maximumLineCount: 2
       }
@@ -261,48 +307,53 @@ Column {
         visible: root.artistName !== ""
         text: root.artistName
         color: "#d0d0d0"
-        font.pixelSize: Style.space(13)
+        font.pixelSize: Host.Theme.style.space(15)
       }
     }
   }
 
-  Column {
+  Item {
     width: root.width
-    spacing: 0
+    implicitHeight: timeline.visible ? timeline.implicitHeight : elapsedLabel.implicitHeight
     visible: root.hasElapsed || root.hasDuration
 
-    Item {
-      width: parent.width
-      implicitHeight: elapsedLabel.implicitHeight
+    readonly property int timeWidth: Host.Theme.style.space(63)
+    readonly property int gap: Host.Theme.style.space(8)
 
-      TrackText {
-        id: elapsedLabel
-        objectName: "nowPlayingElapsed"
-        anchors.left: parent.left
-        anchors.leftMargin: timeline.railInset
-        width: parent.width / 2 - timeline.railInset
-        font.pixelSize: Style.space(12)
-        font.weight: Font.Medium
-        text: root.hasElapsed
-          ? root.formatTime(root.hasDuration ? timeline.shown : root.elapsed)
-          : strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration))
-      }
+    TrackText {
+      id: elapsedLabel
+      objectName: "nowPlayingElapsed"
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: timeline.visible ? parent.timeWidth : parent.width
+      horizontalAlignment: timeline.visible ? Text.AlignRight : Text.AlignLeft
+      font.pixelSize: Host.Theme.style.space(14)
+      font.features: ({ tnum: 1 })
+      text: root.hasElapsed
+        ? root.formatTime(root.hasDuration ? timeline.shown : root.elapsed)
+        : strings.t("nowPlaying.durationOnly").arg(root.formatTime(root.duration))
+    }
 
-      TrackText {
-        objectName: "nowPlayingRemaining"
-        anchors.right: parent.right
-        anchors.rightMargin: timeline.railInset
-        width: parent.width / 2 - timeline.railInset
-        font.pixelSize: Style.space(12)
-        horizontalAlignment: Text.AlignRight
-        visible: timeline.hasProgress
-        text: visible ? strings.t("nowPlaying.remainingCompact").arg(root.formatTime(timeline.remaining)) : ""
-      }
+    TrackText {
+      id: durationLabel
+      objectName: "nowPlayingDuration"
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      width: parent.timeWidth
+      horizontalAlignment: Text.AlignLeft
+      font.pixelSize: Host.Theme.style.space(14)
+      font.features: ({ tnum: 1 })
+      visible: timeline.hasProgress
+      text: root.hasDuration ? root.formatTime(root.duration) : ""
     }
 
     Plugin.SeekTimeline {
       id: timeline
-      width: parent.width
+      anchors.left: elapsedLabel.right
+      anchors.right: durationLabel.left
+      anchors.leftMargin: parent.gap
+      anchors.rightMargin: parent.gap
+      anchors.verticalCenter: parent.verticalCenter
       player: root.player
       panelOpen: root.active
       elapsed: root.elapsed
@@ -310,58 +361,72 @@ Column {
       foreground: root.foreground
       accessibleLabel: hasProgress
         ? strings.t("nowPlaying.timeline").arg(elapsedLabel.text)
-          .arg(root.formatTime(duration)).arg(root.formatTime(remaining))
+          .arg(durationLabel.text).arg(root.formatTime(remaining))
         : elapsedLabel.text
     }
   }
 
-  Row {
-    anchors.horizontalCenter: parent.horizontalCenter
-    spacing: Style.space(12)
-    visible: !!root.player
-    LayoutMirroring.enabled: false
-    LayoutMirroring.childrenInherit: true
+  Item {
+    width: root.width
+    implicitHeight: Math.max(root.player ? controls.implicitHeight : 0, settingsTarget.height)
 
-    Plugin.TransportButton {
-      id: previous
-
+    Item {
+      id: settingsTarget
+      anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      KeyNavigation.right: playPause
-      objectName: "transportPrevious"
-      player: root.player
-      foreground: root.foreground
-      enabled: root.active && root.canPrevious
-      operation: "previous"
-      text: strings.t("transport.previous")
-      onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      width: Host.Theme.style.space(44)
+      height: width
     }
 
-    Plugin.TransportButton {
-      id: playPause
+    Row {
+      id: controls
+      anchors.centerIn: parent
+      spacing: Host.Theme.style.space(16)
+      visible: !!root.player
+      LayoutMirroring.enabled: false
+      LayoutMirroring.childrenInherit: true
 
-      objectName: "transportPlayPause"
-      player: root.player
-      foreground: root.foreground
-      enabled: root.active && root.canTogglePlayback
-      operation: root.transportPlaying ? "pause" : "play"
-      text: strings.t(root.transportPlaying ? "transport.pause" : "transport.play")
-      KeyNavigation.left: previous
-      KeyNavigation.right: next
-      onActivated: function(target, operation) { root.sendTransport(target, operation) }
-    }
+      Plugin.TransportButton {
+        id: previous
 
-    Plugin.TransportButton {
-      id: next
+        anchors.verticalCenter: parent.verticalCenter
+        KeyNavigation.right: playPause
+        objectName: "transportPrevious"
+        player: root.player
+        foreground: root.foreground
+        enabled: root.active && root.canPrevious
+        operation: "previous"
+        text: strings.t("transport.previous")
+        onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      }
 
-      anchors.verticalCenter: parent.verticalCenter
-      KeyNavigation.left: playPause
-      objectName: "transportNext"
-      player: root.player
-      foreground: root.foreground
-      enabled: root.active && root.canNext
-      operation: "next"
-      text: strings.t("transport.next")
-      onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      Plugin.TransportButton {
+        id: playPause
+
+        objectName: "transportPlayPause"
+        player: root.player
+        foreground: root.foreground
+        enabled: root.active && root.canTogglePlayback
+        operation: root.transportPlaying ? "pause" : "play"
+        text: strings.t(root.transportPlaying ? "transport.pause" : "transport.play")
+        KeyNavigation.left: previous
+        KeyNavigation.right: next
+        onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      }
+
+      Plugin.TransportButton {
+        id: next
+
+        anchors.verticalCenter: parent.verticalCenter
+        KeyNavigation.left: playPause
+        objectName: "transportNext"
+        player: root.player
+        foreground: root.foreground
+        enabled: root.active && root.canNext
+        operation: "next"
+        text: strings.t("transport.next")
+        onActivated: function(target, operation) { root.sendTransport(target, operation) }
+      }
     }
   }
 }

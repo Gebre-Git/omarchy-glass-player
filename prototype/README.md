@@ -29,34 +29,41 @@ while a light-dark test edge moved behind the popup. At one row near the rim,
 temporarily disabling refraction moved the edge by 6 capture pixels. Restoring
 refraction brought it back to the same position.
 
-## Reproduce locally
+## Install on Omarchy 4.6
 
-Install or refresh the [Omarchy Glass Player](../README.md#install-locally) from
-this checkout first. Then run these commands from the repository root on
-the matching Hyprland version. This is a session-only native
-load. The guarded config include stays inert if Hyprglass is unloaded.
+Tested with the installed Hyprland 0.57.2 development headers. Install the
+[Stage 8 player](../README.md#install-the-omarchy-plugin) if it is not already installed.
+From this repository root, build the pinned stable 0.57 source with the
+per-namespace runtime patch. Run these steps before loading the native plugin.
 
 ```bash
-stage=/tmp/omarchy-glass-stage1
-mkdir -p "$stage"
-git clone --branch hyprland-0.56 https://github.com/hyprnux/hyprglass "$stage/hyprglass-liquidness"
-git -C "$stage/hyprglass-liquidness" checkout --detach 7fc328064c63d9fbaaac8d8204eadf85dcdeae19
-git -C "$stage/hyprglass-liquidness" apply "$PWD/prototype/hyprglass-liquidness.patch"
-make -C "$stage/hyprglass-liquidness" -j4 HYPRGLASS_VERSION=0.11.0-glass-player
-
-hypr_dir="$HOME/.config/hypr"
-install -m644 prototype/live-glass.lua "$hypr_dir/omarchy-glass-player-stage1.lua"
-include='if hl.plugin.hyprglass then dofile(os.getenv("HOME") .. "/.config/hypr/omarchy-glass-player-stage1.lua") end -- omarchy-glass-player-stage1'
-grep -Fxq "$include" "$hypr_dir/hyprland.lua" || printf '%s\n' "$include" >> "$hypr_dir/hyprland.lua"
-# Unload the Stage 3 build first if it is still loaded.
-if hyprctl plugin list | grep -q 'Version: 0.11.0$'; then
-  hyprctl plugin unload "$stage/hyprglass/hyprglass.so"
-fi
-hyprctl plugin load "$stage/hyprglass-liquidness/hyprglass.so"
-hyprctl reload
-hyprctl configerrors
-omarchy restart shell
+set -e
+src=$(mktemp -d)
+git clone --single-branch --branch hyprland-0.57 https://github.com/hyprnux/hyprglass "$src"
+git -C "$src" checkout --detach 309fffbbbbaac5f1c32791594d4e6e2d73d4ceca
+git -C "$src" apply "$PWD/prototype/hyprglass-liquidness-0.57.patch"
+make -C "$src" -j2 HYPRGLASS_VERSION=0.57-glass-player
+install -Dm755 "$src/hyprglass.so" "$HOME/.local/lib/omarchy-glass-player/hyprglass.so"
+install -m644 prototype/live-glass.lua "$HOME/.config/hypr/omarchy-glass-player-stage1.lua"
 ```
+
+In `~/.config/hypr/hyprland.lua`, replace the old guarded player include
+(or append this line once on a new install):
+
+```lua
+dofile(os.getenv("HOME") .. "/.config/hypr/omarchy-glass-player-stage1.lua") -- omarchy-glass-player-stage1
+```
+
+The included file loads the durable library before registering the Stage 8
+preset. Window and subsurface glass stay off. The layer whitelist contains
+only the player. Run `hyprctl reload`, `hyprctl configerrors`, then
+`hyprctl hyprglass status`. Expect an empty error list, active status,
+a version match and ready shaders. Reopen the player so it sends its saved
+Liquidness. Rebuild against matching headers after a compositor upgrade.
+
+See the [4.6 captures and measurements](verification-4.6/README.md).
+The [original 0.56 setup](https://github.com/Gebre-Git/omarchy-glass-player/blob/ee45f4a/prototype/README.md)
+used a session-only load.
 
 ## Appearance verification
 
@@ -102,11 +109,20 @@ shell restart, even after resetting the runtime strength before restarting.
 The compositor-wide strength and player and default-output volume readings
 stayed the same. The D-Bus monitor recorded zero MPRIS volume writes.
 
-## Restore
+## Roll back the 4.6 renderer
 
-Run from any directory to restore the Step 7 popup, remove the probe's config
-include, unload its native renderer, and restart the shell.
+Close the player. Remove only the line ending in
+`-- omarchy-glass-player-stage1` from `~/.config/hypr/hyprland.lua`.
+Run `hyprctl reload`. If `hyprctl plugin list` still lists the
+`0.57-glass-player` build, run:
 
 ```bash
-bash ~/Projects/omarchy-glass-player/prototype/restore.sh
+hyprctl plugin unload "$HOME/.local/lib/omarchy-glass-player/hyprglass.so"
 ```
+
+Check `hyprctl configerrors` and the plugin list. The local binary and the
+included Lua file can then be removed. The installed Stage 8 QML and saved
+appearance values continue to work with the original translucent fallback.
+To restore the exact Stage 8 include for use on its old compositor, recover
+`prototype/live-glass.lua` and its guarded include from commit `ee45f4a`.
+The older `restore.sh` procedure targets the historical Step 7 QML rollback.

@@ -1,7 +1,7 @@
 import QtQuick
+import "platform" as Host
 import Quickshell.Io
 import Quickshell.Services.Mpris
-import qs.Commons
 
 Item {
   id: root
@@ -17,7 +17,6 @@ Item {
   readonly property bool seekAvailable: panelOpen && hasProgress
                                          && !!player?.canSeek && !!player?.positionSupported
   readonly property var track: player?.uniqueId
-  readonly property real railInset: trackBar.x
   readonly property bool mirrored: LayoutMirroring.enabled
   readonly property real reported: Math.max(0, elapsed + correction)
   readonly property real shown: Number.isFinite(preview) ? preview
@@ -37,7 +36,7 @@ Item {
 
   objectName: "nowPlayingProgress"
   visible: hasProgress
-  implicitHeight: seekAvailable ? Style.space(44) : Style.space(12)
+  implicitHeight: seekAvailable ? Host.Theme.style.space(44) : Host.Theme.style.space(12)
 
   function targetAt(x: real): real {
     const fraction = Math.max(0, Math.min(1, (x - trackBar.x) / Math.max(1, trackBar.width)))
@@ -163,35 +162,36 @@ Item {
 
   Rectangle {
     id: trackBar
+    objectName: "seekRail"
     anchors.verticalCenter: parent.verticalCenter
     x: root.seekAvailable ? thumb.width / 2 : 0
     width: Math.max(0, parent.width - x * 2)
-    height: Style.space(4)
+    height: Host.Theme.style.space(7)
     radius: height / 2
-    color: "#909090"
+    color: "#66f1f4f9"
 
     Rectangle {
       x: root.mirrored ? parent.width - width : 0
       width: parent.width * root.position
       height: parent.height
       radius: height / 2
-      color: root.foreground
+      color: "#c7f5f7fc"
     }
   }
 
   Rectangle {
     id: thumb
     visible: root.seekAvailable
-    width: Style.space(14)
+    width: Host.Theme.style.space(22)
     height: width
     radius: width / 2
     x: trackBar.x + trackBar.width * (root.mirrored ? 1 - root.position : root.position) - width / 2
     anchors.verticalCenter: parent.verticalCenter
     border.width: 1
-    border.color: "#fafafa"
+    border.color: "#aee5edf8"
     gradient: Gradient {
-      GradientStop { position: 0; color: pointer.pressed ? "#ffffff" : "#f8fafc" }
-      GradientStop { position: 1; color: pointer.pressed ? "#e9edf0" : "#aeb9c4" }
+      GradientStop { position: 0; color: pointer.pressed ? "#e28b98a8" : "#e1717d8c" }
+      GradientStop { position: 1; color: pointer.pressed ? "#e4363c47" : "#e1232830" }
     }
   }
 

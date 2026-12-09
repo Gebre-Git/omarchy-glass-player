@@ -28,7 +28,7 @@ BarWidget {
 
   function appearanceValue(name: string, fallback: int): int {
     const value = setting(name, fallback)
-    return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : fallback
+    return Colors.percentage(value, fallback)
   }
 
   function saveAppearance(name: string, value: var, previous: var) {

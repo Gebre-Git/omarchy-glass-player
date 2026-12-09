@@ -1,11 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "platform" as Host
 import QtQuick.Controls
 import Quickshell.Services.Mpris
-import qs.Commons
-import qs.Commons as Commons
-import qs.Ui as Ui
 import "." as Plugin
 
 Item {
@@ -32,41 +30,40 @@ Item {
   signal liquidnessCommitted()
   readonly property string sampledArtworkHue: nowPlaying.sampledArtworkHue
   readonly property Item transportFocus: nowPlaying.transportFocus
-  readonly property Item initialFocus: transportFocus ?? appearanceButton
+  readonly property Item initialFocus: transportFocus ?? settingsButton
 
   readonly property MprisPlayer selectedPlayer: selection.selectedPlayer
 
   objectName: "playerSessions"
-  readonly property int sectionSpacing: Style.space(8)
+  readonly property int sectionSpacing: Host.Theme.style.space(8)
   readonly property int chooserHeight: chooserOpen
-    ? Style.space(8) + autoMode.height + Math.min(rows.implicitHeight, Style.space(134)) : 0
+    ? Host.Theme.style.space(8) + chooserHeader.height + Math.min(rows.implicitHeight, Host.Theme.style.space(134)) : 0
   property bool chooserOpen: false
-  property bool appearanceOpen: false
+  property bool settingsOpen: false
 
   implicitHeight: header.implicitHeight
     + (chooserOpen ? chooserHeight + sectionSpacing : 0)
-    + footer.implicitHeight + sectionSpacing
-    + (appearanceOpen ? appearance.implicitHeight + sectionSpacing : 0)
+    + (settingsOpen ? appearance.implicitHeight + sectionSpacing : 0)
 
   onPanelOpenChanged: {
     if (panelOpen) return
     chooserOpen = false
-    appearanceOpen = false
+    settingsOpen = false
   }
 
-  function closeAppearance(): bool {
-    if (!appearanceOpen) return false
-    appearanceOpen = false
-    appearanceButton.forceActiveFocus()
+  function closeSettings(): bool {
+    if (!settingsOpen) return false
+    settingsOpen = false
+    settingsButton.forceActiveFocus()
     return true
   }
 
   function navigateAppearance(direction: int): bool {
     const items = [sourceToggle]
     if (chooserOpen) items.push(autoMode)
-    if (playerVolume.adjustable) items.push(playerVolume.focusControl)
-    items.push(appearanceButton)
-    if (appearanceOpen) {
+    items.push(settingsButton)
+    if (settingsOpen) {
+      if (playerVolume.adjustable) items.push(playerVolume.focusControl)
       items.push(transparencySlider)
       if (liquidnessSlider.enabled) items.push(liquidnessSlider)
       items.push(...colorPicker.focusItems, colorIntensitySlider, resetButton)
@@ -84,12 +81,14 @@ Item {
     return false
   }
 
-  function dismissChooser() {
+  function dismissChooser(): bool {
+    if (!chooserOpen) return false
     chooserOpen = false
     sourceToggle.forceActiveFocus()
+    return true
   }
 
-  Commons.Translations {
+  Host.Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
   }
@@ -113,14 +112,14 @@ Item {
 
   function measurement(value: real, unit: string): string {
     if (!Number.isFinite(value) || value < 0) return strings.t("sessions.unknown")
-    return strings.t(unit).arg(I18n.formatNumber(value, 1))
+    return strings.t(unit).arg(Host.Theme.formatNumber(value, 1))
   }
 
   component DiagnosticText: Text {
     width: parent.width
     color: root.foreground
-    font.family: Style.fontFamily
-    font.pixelSize: Style.fontBaseSize
+    font.family: Host.Theme.style.fontFamily
+    font.pixelSize: Host.Theme.style.fontBaseSize
     textFormat: Text.PlainText
     wrapMode: Text.Wrap
     maximumLineCount: 2
@@ -135,16 +134,13 @@ Item {
 
     Button {
       id: sourceToggle
-      objectName: "selectionSummary"
+      objectName: "sourceToggle"
       parent: nowPlaying.sourceSlot
-      anchors.right: parent.right
-      width: Math.min(implicitWidth, parent.width)
-      implicitHeight: Style.space(28)
-      leftPadding: Style.space(10)
-      rightPadding: leftPadding
+      anchors.fill: parent
+      padding: 0
       focusPolicy: Qt.StrongFocus
       hoverEnabled: true
-      Accessible.name: text
+      Accessible.name: strings.t("selection.sourceTooltip").arg(text)
       text: {
         const player = root.selectedPlayer
         if (!player) return strings.t("selection.autoEmpty")
@@ -152,27 +148,49 @@ Item {
         return strings.t(key).arg(root.playerName(player))
       }
 
-      contentItem: Text {
-        text: sourceToggle.text + "  ⌄"
-        textFormat: Text.PlainText
-        color: root.foreground
-        font.family: "sans-serif"
-        font.pixelSize: Style.space(12)
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+      contentItem: Item {
+        Row {
+          anchors.centerIn: parent
+          spacing: Host.Theme.style.space(3)
+
+          Repeater {
+            model: [8, 16, 24, 16, 8]
+
+            Rectangle {
+              required property int modelData
+              anchors.verticalCenter: parent.verticalCenter
+              width: Host.Theme.style.space(3)
+              height: Host.Theme.style.space(modelData)
+              radius: width / 2
+              color: root.foreground
+            }
+          }
+        }
       }
 
       background: Rectangle {
         radius: height / 2
-        color: sourceToggle.pressed || root.chooserOpen ? "#38ffffff"
-          : sourceToggle.hovered ? "#2cffffff" : "#1affffff"
-        border.width: 1
-        border.color: sourceToggle.activeFocus ? root.foreground : "#48ffffff"
+        color: sourceToggle.pressed || root.chooserOpen ? "#30ffffff"
+          : sourceToggle.hovered ? "#20ffffff" : "transparent"
+        border.width: sourceToggle.activeFocus ? 1 : 0
+        border.color: root.foreground
+      }
+
+      ToolTip {
+        id: sourceHint
+        visible: sourceToggle.hovered
+        delay: 450
+        text: sourceToggle.text
+        contentItem: Text {
+          text: sourceHint.text
+          textFormat: Text.PlainText
+          color: sourceHint.palette.toolTipText
+        }
       }
 
       onClicked: {
         root.chooserOpen = !root.chooserOpen
-        if (root.chooserOpen) root.appearanceOpen = false
+        if (root.chooserOpen) root.settingsOpen = false
       }
     }
 
@@ -190,30 +208,42 @@ Item {
     }
   }
 
-  Ui.Button {
-    id: autoMode
+  Row {
+    id: chooserHeader
 
-    objectName: "autoMode"
+    width: root.width
     anchors.top: header.bottom
     anchors.topMargin: root.sectionSpacing
+    spacing: root.sectionSpacing
     visible: root.chooserOpen
-    text: strings.t("selection.auto")
-    foreground: root.foreground
-    focusable: true
-    selected: root.selection.automatic
-    onClicked: {
-      root.selection.followAutomatically()
-      if (root.chooserOpen) root.dismissChooser()
+
+    DiagnosticText {
+      objectName: "selectionSummary"
+      anchors.verticalCenter: parent.verticalCenter
+      width: Math.max(0, parent.width - autoMode.width - parent.spacing)
+      text: sourceToggle.text
+    }
+
+    Host.ActionButton {
+      id: autoMode
+      objectName: "autoMode"
+      text: strings.t("selection.auto")
+      foreground: root.foreground
+      focusable: true
+      selected: root.selection.automatic
+      onClicked: {
+        root.selection.followAutomatically()
+        root.dismissChooser()
+      }
     }
   }
 
   Flickable {
     objectName: "sourceChooser"
     visible: root.chooserOpen
-    anchors.top: autoMode.bottom
-    anchors.topMargin: Style.space(8)
-    anchors.bottom: footer.top
-    anchors.bottomMargin: root.sectionSpacing
+    anchors.top: chooserHeader.bottom
+    anchors.topMargin: Host.Theme.style.space(8)
+    anchors.bottom: parent.bottom
     width: root.width
     contentWidth: width
     contentHeight: rows.implicitHeight
@@ -225,8 +255,8 @@ Item {
     Column {
       id: rows
 
-      width: Math.max(0, root.width - Style.space(12))
-      spacing: Style.space(6)
+      width: Math.max(0, root.width - Host.Theme.style.space(12))
+      spacing: Host.Theme.style.space(6)
 
       DiagnosticText {
         objectName: "emptyState"
@@ -244,7 +274,7 @@ Item {
 
           required property MprisPlayer modelData
           readonly property bool selected: modelData.dbusName === root.selection.selectedId
-          readonly property int inset: Style.space(5)
+          readonly property int inset: Host.Theme.style.space(5)
 
           objectName: modelData.dbusName
           width: rows.width
@@ -267,10 +297,10 @@ Item {
 
           Rectangle {
             anchors.fill: parent
-            radius: Style.cornerRadius
-            color: row.activeFocus ? Style.focusFillFor(root.foreground, Commons.Color.accent)
-              : hover.hovered ? Style.hoverFillFor(root.foreground, Commons.Color.accent)
-              : row.selected ? Style.selectedFillFor(root.foreground, Commons.Color.accent)
+            radius: Host.Theme.style.cornerRadius
+            color: row.activeFocus ? Host.Theme.style.focusFillFor(root.foreground, Host.Theme.accent)
+              : hover.hovered ? Host.Theme.style.hoverFillFor(root.foreground, Host.Theme.accent)
+              : row.selected ? Host.Theme.style.selectedFillFor(root.foreground, Host.Theme.accent)
               : "transparent"
           }
 
@@ -290,7 +320,7 @@ Item {
             x: row.inset
             y: row.inset
             width: Math.max(0, row.width - row.inset * 2)
-            spacing: Style.space(2)
+            spacing: Host.Theme.style.space(2)
 
             DiagnosticText {
               objectName: "heading"
@@ -344,49 +374,39 @@ Item {
       }
     }
   }
-  Item {
-    id: footer
+  Button {
+    id: settingsButton
+    objectName: "settingsButton"
+    parent: nowPlaying.settingsSlot
+    anchors.fill: parent
+    padding: 0
+    hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
+    Accessible.name: strings.t("settings.heading")
+    ToolTip.text: Accessible.name
+    ToolTip.delay: 450
+    ToolTip.visible: hovered
 
-    anchors.bottom: appearance.visible ? appearance.top : parent.bottom
-    anchors.bottomMargin: appearance.visible ? root.sectionSpacing : 0
-    width: root.width
-    implicitHeight: Math.max(appearanceButton.height, playerVolume.visible ? playerVolume.implicitHeight : 0)
-
-    Plugin.PlayerVolume {
-      id: playerVolume
-      anchors.left: parent.left
-      anchors.right: appearanceButton.left
-      anchors.rightMargin: root.sectionSpacing
-      anchors.verticalCenter: parent.verticalCenter
-      player: root.selectedPlayer
-      panelOpen: root.panelOpen
-      foreground: root.foreground
+    background: Plugin.GlassLens {
+      lit: settingsButton.hovered || root.settingsOpen
+      held: settingsButton.pressed
+      keyboardFocus: settingsButton.activeFocus
+    }
+    contentItem: Text {
+      text: "󰒓"
+      textFormat: Text.PlainText
+      color: root.foreground
+      font.family: Host.Theme.style.fontFamily
+      font.pixelSize: Host.Theme.style.space(20)
+      horizontalAlignment: Text.AlignHCenter
+      verticalAlignment: Text.AlignVCenter
     }
 
-    Ui.Button {
-      id: appearanceButton
-      objectName: "appearanceButton"
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(40)
-      height: width
-      radius: width / 2
-      iconText: "󰒓"
-      tooltipText: strings.t("appearance.heading")
-      foreground: root.foreground
-      accent: root.foreground
-      background: "#1affffff"
-      focusable: true
-      Accessible.role: Accessible.Button
-      Accessible.name: tooltipText
-      Accessible.onPressAction: clicked()
-      selected: root.appearanceOpen
-      onClicked: {
-        if (root.closeAppearance()) return
-        root.chooserOpen = false
-        root.appearanceOpen = true
-        appearanceButton.forceActiveFocus()
-      }
+    onClicked: {
+      if (root.closeSettings()) return
+      root.chooserOpen = false
+      root.settingsOpen = true
+      settingsButton.forceActiveFocus()
     }
   }
 
@@ -397,7 +417,7 @@ Item {
     signal commit()
 
     width: parent.width
-    implicitHeight: Style.space(30)
+    implicitHeight: Host.Theme.style.space(30)
     from: 0
     to: 100
     stepSize: 1
@@ -407,14 +427,14 @@ Item {
       if (!pressed) commit()
     }
     onPressedChanged: {
-      if (!pressed && root.appearanceOpen) commit()
+      if (!pressed && root.settingsOpen) commit()
     }
 
     background: Rectangle {
       x: control.leftPadding
       y: control.topPadding + (control.availableHeight - height) / 2
       width: control.availableWidth
-      height: Style.space(6)
+      height: Host.Theme.style.space(6)
       radius: height / 2
       color: "#7f7f7f"
 
@@ -428,24 +448,38 @@ Item {
     }
 
     handle: Rectangle {
-      width: Style.space(16)
+      width: Host.Theme.style.space(16)
       height: width
       radius: width / 2
       x: control.leftPadding + (control.availableWidth - width) * control.visualPosition
       y: control.topPadding + (control.availableHeight - height) / 2
       color: root.foreground
-      border.width: control.activeFocus ? Style.space(2) : 0
+      border.width: control.activeFocus ? Host.Theme.style.space(2) : 0
       border.color: "#242424"
     }
   }
 
   Column {
     id: appearance
-    objectName: "appearanceSection"
+    objectName: "settingsSection"
     anchors.bottom: parent.bottom
-    visible: root.appearanceOpen
+    visible: root.settingsOpen
     width: root.width
-    spacing: Style.space(6)
+    spacing: Host.Theme.style.space(6)
+
+    DiagnosticText {
+      text: strings.t("settings.heading")
+      font.bold: true
+      Accessible.role: Accessible.Heading
+    }
+
+    Plugin.PlayerVolume {
+      id: playerVolume
+      width: parent.width
+      player: root.selectedPlayer
+      panelOpen: root.panelOpen && root.settingsOpen
+      foreground: root.foreground
+    }
 
     DiagnosticText {
       text: strings.t("appearance.heading")
@@ -454,7 +488,7 @@ Item {
     }
 
     DiagnosticText {
-      text: strings.t("appearance.transparencyValue").arg(I18n.formatNumber(root.transparency, 0))
+      text: strings.t("appearance.transparencyValue").arg(Host.Theme.formatNumber(root.transparency, 0))
     }
 
     AppearanceSlider {
@@ -468,7 +502,7 @@ Item {
 
     DiagnosticText {
       text: root.liquidnessAvailable
-        ? strings.t("appearance.liquidnessValue").arg(I18n.formatNumber(root.liquidness, 0))
+        ? strings.t("appearance.liquidnessValue").arg(Host.Theme.formatNumber(root.liquidness, 0))
         : strings.t("appearance.liquidnessUnavailable")
     }
 
@@ -494,7 +528,7 @@ Item {
     }
 
     DiagnosticText {
-      text: strings.t("appearance.colorIntensityValue").arg(I18n.formatNumber(root.colorIntensity, 0))
+      text: strings.t("appearance.colorIntensityValue").arg(Host.Theme.formatNumber(root.colorIntensity, 0))
     }
 
     AppearanceSlider {
@@ -506,7 +540,7 @@ Item {
       onCommit: root.colorIntensityCommitted()
     }
 
-    Ui.Button {
+    Host.ActionButton {
       id: resetButton
       objectName: "resetAppearance"
       anchors.right: parent.right
