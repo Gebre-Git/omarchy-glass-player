@@ -5,3 +5,12 @@ body { margin:0; background:#eee; color:#161616; font: bold 18px/24px sans-serif
 </style><div id="copy"></div><div id="stripes"></div><script>
 copy.textContent = "Backdrop sample 0123456789 • diagonal contrast edge • ".repeat(1200);
 </script>
+<style>
+@keyframes sweep {
+  0%, 15%, 100% { background-position-x: 0 }
+  50%, 65% { background-position-x: 52px }
+}
+body.motion #stripes { animation: sweep 2s linear infinite }
+</style><script>
+if (location.hash === "#motion") document.body.classList.add("motion");
+</script>
