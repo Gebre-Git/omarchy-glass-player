@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an improvement to Glass Player.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or limitation have you encountered?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed feature and expected behavior
+      description: Describe how you would use it and what should happen.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds considered
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context or visual references
+  - type: dropdown
+    id: implementation
+    attributes:
+      label: Would you like to implement this?
+      options:
+        - "Yes"
+        - "With guidance"
+        - "No"
