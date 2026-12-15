@@ -38,7 +38,7 @@ plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
 
 mkdir -p -- "${plugin_dir%/*}" &&
   mkdir -- "$plugin_dir" &&
-  install -m 644 manifest.json qmldir BarWidget.qml PlayerPopup.qml GlassPanel.qml \
+  install -m 644 LICENSE manifest.json qmldir BarWidget.qml PlayerPopup.qml GlassPanel.qml \
     PlayerCard.qml PlayerSelection.qml PlayerSessions.qml NowPlaying.qml TransportButton.qml SeekTimeline.qml \
     PlayerVolume.qml VolumeGraph.qml GlassColorPicker.qml GlassColors.js GlassLens.qml "$plugin_dir/" &&
   mkdir -p "$plugin_dir/platform" &&
@@ -58,7 +58,7 @@ omarchy plugin enable "$plugin_id" --section centerEnd --index 0
 omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id) | {id, enabled}'
 ```
 
-For an existing installation, copy the listed QML, JavaScript, platform and translation files into the existing plugin directory. Validate the directory, then run `omarchy-shell shell reloadPlugins` to load the updated code. Enabling the widget is only needed on first installation.
+For an existing installation, copy `LICENSE` and the listed QML, JavaScript, platform and translation files into the existing plugin directory. Validate the directory, then run `omarchy-shell shell reloadPlugins` to load the updated code. Enabling the widget is only needed on first installation.
 
 ## Compatibility
 
@@ -72,7 +72,7 @@ Both tested sessions used Quickshell 0.3.2 (Omarchy build) and Qt 6.12.1. For re
 
 ## Contributors Welcome
 
-Read the [contributor guide](CONTRIBUTING.md) and [licensing status](docs/licensing.md), then browse [open issues](https://github.com/Gebre-Git/omarchy-glass-player/issues), [good first issues](https://github.com/Gebre-Git/omarchy-glass-player/labels/good%20first%20issue), [feature requests](https://github.com/Gebre-Git/omarchy-glass-player/labels/enhancement) and [pull requests](https://github.com/Gebre-Git/omarchy-glass-player/pulls). Please discuss substantial changes in an issue before implementation.
+Read the [contributor guide](CONTRIBUTING.md) and [license and third-party notices](#license), then browse [open issues](https://github.com/Gebre-Git/omarchy-glass-player/issues), [good first issues](https://github.com/Gebre-Git/omarchy-glass-player/labels/good%20first%20issue), [feature requests](https://github.com/Gebre-Git/omarchy-glass-player/labels/enhancement) and [pull requests](https://github.com/Gebre-Git/omarchy-glass-player/pulls). Please discuss substantial changes in an issue before implementation.
 
 Packaging fixes should install the same shared card through `standalone/bundle`. Include the install, launch and removal commands you tested. For a distro result, include desktop, Wayland/X11, Quickshell version, player, control results and which glass surface rendered. [Garuda test procedure](docs/standalone-verification.md#garuda-compatibility-check)
 
@@ -425,3 +425,7 @@ folder to a hidden backup.
 omarchy plugin disable io.github.gebre-git.glass-player
 omarchy plugin remove io.github.gebre-git.glass-player
 ```
+
+## License
+
+Original Omarchy Glass Player code for the widget and standalone app is available under the [MIT License](LICENSE). Third-party material retains its own terms. See the [redistribution notes](docs/licensing.md), including the BSD-3-Clause notice for Hyprglass.

@@ -46,6 +46,8 @@ git -C "$src" checkout --detach 309fffbbbbaac5f1c32791594d4e6e2d73d4ceca
 git -C "$src" apply "$PWD/prototype/hyprglass-liquidness-0.57.patch"
 make -C "$src" -j2 HYPRGLASS_VERSION=0.57-glass-player
 install -Dm755 "$src/hyprglass.so" "$HOME/.local/lib/omarchy-glass-player/hyprglass.so"
+install -Dm644 "$src/LICENSE" "$HOME/.local/lib/omarchy-glass-player/LICENSE.hyprglass"
+install -Dm644 LICENSE "$HOME/.local/lib/omarchy-glass-player/LICENSE.glass-player"
 install -m644 prototype/live-glass.lua "$HOME/.config/hypr/omarchy-glass-player-stage1.lua"
 ```
 
@@ -122,8 +124,8 @@ Run `hyprctl reload`. If `hyprctl plugin list` still lists the
 hyprctl plugin unload "$HOME/.local/lib/omarchy-glass-player/hyprglass.so"
 ```
 
-Check `hyprctl configerrors` and the plugin list. The local binary and the
-included Lua file can then be removed. The installed Stage 8 QML and saved
+Check `hyprctl configerrors` and the plugin list. The local binary, its two
+accompanying license files and the included Lua file can then be removed. The installed Stage 8 QML and saved
 appearance values continue to work with the original translucent fallback.
 To restore the exact Stage 8 include for use on its old compositor, recover
 `prototype/live-glass.lua` and its guarded include from commit `ee45f4a`.

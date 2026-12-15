@@ -1,16 +1,24 @@
-# Licensing status
+# Licensing
 
-No project-wide license was found in the tracked files, manifest or Git history reviewed through `4678b20`. This applies to both the standalone application and the integrated widget. Public visibility alone [does not grant general reuse rights](https://choosealicense.com/no-permission/). The maintainer needs to confirm ownership and contributor permissions before adopting a license.
+The [MIT License](../LICENSE) covers original Omarchy Glass Player code that Gebremariam Birhanu has the right to license, including the widget, standalone app and original patch contributions. Third-party code and assets retain their own terms.
+
+## Provenance and redistribution
+
+The history through `05bc742` lists Gebremariam Birhanu as the only author of non-merge commits. The name Gebre appears on merges with the same email. No separate contributor claims or conflicting grants were identified. Git history alone cannot establish the origin of every snippet or rights to content visible in screenshots.
+
+- Keep the MIT copyright and permission notice with copies or substantial portions of the player. The [widget instructions](../README.md#install-the-omarchy-plugin) and [standalone bundle](../standalone/bundle) include `LICENSE`.
+- Keep both notices in the [0.56 patch](../prototype/hyprglass-liquidness.patch) and [0.57 patch](../prototype/hyprglass-liquidness-0.57.patch). When distributing patched source, retain the upstream license and the MIT notice for the changes. For patched binaries, ship both notices in the package documentation or accompanying materials. Do not imply upstream endorsement.
+- Neither standard player installation bundles Hyprglass. Packages that add it must also include its notice.
 
 ## Runtime and assets
 
 - Both hosts load system Quickshell and Qt modules. The inspected packages identify Quickshell as LGPL-3.0-only and Qt Declarative as offering multiple licensing options. The installers do not ship these libraries. Distributors bundling them should check each module's terms, including [LGPL notices, source availability and user replacement rights](https://www.qt.io/development/open-source-lgpl-obligations).
 - The widget imports Omarchy shell components from the installed system (Omarchy package metadata lists MIT). The standalone bundle substitutes its own adapters. Preserve applicable copyright and permission notices if copying MIT-covered shell code.
-- The tracked PNGs are [renderer verification captures](../prototype/verification-4.6/README.md) with a [local test backdrop](../prototype/verification-4.6/page.html). No bundled album covers, font files or third-party runtime binaries were found. Check rights to visible third-party content before reusing captures in promotion.
+- All five [renderer verification captures](../prototype/verification-4.6/README.md) show a “Memory Reboot” video thumbnail over a [local test backdrop](../prototype/verification-4.6/page.html). No permission record for that artwork was found. The MIT grant excludes the thumbnail. Confirm redistribution rights or replace the captures with ones using cleared artwork before further distribution or promotion.
 
 ## Third-party notice for Hyprglass
 
-The optional [popup renderer setup](../prototype/README.md) uses two patches containing upstream source context. Both pinned versions, [0.56](https://github.com/hyprnux/hyprglass/blob/7fc328064c63d9fbaaac8d8204eadf85dcdeae19/LICENSE) and [0.57](https://github.com/hyprnux/hyprglass/blob/309fffbbbbaac5f1c32791594d4e6e2d73d4ceca/LICENSE), carry the same notice, previously absent here. Retain it with redistributed source and include it in accompanying materials for patched binaries. It applies to Hyprglass only.
+The optional [popup renderer setup](../prototype/README.md) uses two patches containing upstream source context. Both pinned versions, [0.56](https://github.com/hyprnux/hyprglass/blob/7fc328064c63d9fbaaac8d8204eadf85dcdeae19/LICENSE) and [0.57](https://github.com/hyprnux/hyprglass/blob/309fffbbbbaac5f1c32791594d4e6e2d73d4ceca/LICENSE), carry the following BSD-3-Clause notice. It applies to the upstream Hyprglass material in both patches.
 
 ```text
 BSD 3-Clause License
