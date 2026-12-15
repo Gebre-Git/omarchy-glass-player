@@ -1,61 +1,75 @@
 # Omarchy 4.6 glass regression
 
-On Omarchy 4.6.0-1, Hyprland 0.57.2 (11cbc6c), the installed Stage 8 player
-opened with the expected namespace. The guarded Lua include and preset still
-existed. Only hyprbars was loaded, the Hyprglass status command returned
-`unknown request`, and configerrors was empty. Stage 8 loaded a 0.56 binary
-into one session from /tmp. That directory was gone and nothing installed or
-loaded the renderer for the new session. No old binary was force-loaded.
+## Original diagnosis
 
-Open page.html in a maximized browser, then run:
+On Omarchy 4.6.0-1 and Hyprland 0.57.2 (11cbc6c), the Stage 8 popup opened
+on `omarchy-glass-player-stage1` but the session-only 0.56 binary was gone.
+Only hyprbars was loaded. Hyprglass status returned `unknown request` and
+the compositor reported no config errors. The [persistent 0.57 setup](../README.md#install-on-omarchy-46)
+restored layer rendering on config reload. A full logout/login was not tested.
 
-```sh
-omarchy-shell shell summon io.github.gebre-git.glass-player '{}'
-hyprctl layers -j | jq '.. | objects | .namespace? // empty'
-hyprctl plugin list
-hyprctl hyprglass status
-hyprctl configerrors
-```
+The original run recorded an 8-pixel rim displacement and restored 78%
+transparency and 75% Liquidness. Its screenshots contained third-party
+artwork and have been replaced. The measurements below belong to a new run.
 
-The [before capture](before.png) shows the webpage's sharp glyphs continuing
-behind the transport controls on layer `omarchy-glass-player-stage1`.
+## Replacement captures
 
-## After the fix
+Captured on Omarchy 4.6.0-1, Hyprland 0.57.2 (11cbc6c), with the installed
+Stage 8 clock popup and Hyprglass `0.57-glass-player`. The plugin reported
+a version match and ready shaders. The display ran at 2240 × 1400 and
+125% scale. Transparency stayed at the installed 100%, with Manual Neutral
+and 50% Color Intensity. A temporary MPRIS fixture was paused at 3:18 of
+3:56 with the [original Orbital Tide cover](cover.svg).
 
-The installed build reported `0.57-glass-player: active`, version check
-`match`, shaders `ready`, windows off, layers on, popups and subsurfaces off.
-Hyprglass calls Wayland child popups “popups”. This player is itself a layer.
-The patched command returned `ok` for the player's namespace.
-Config reload loaded the library from the persistent user path with zero
-config errors. A full logout/login remains pending because it ends the user's
-active desktop session. After login, rerun the checks above, open Appearance
-and confirm the saved Liquidness is available.
+The [baseline](before.png) shows sharp backdrop text through the controls.
+For this capture Hyprglass remained loaded with layer rendering temporarily
+disabled. This reproduces the visual symptom without recreating the original
+missing-library failure.
 
-Compare these installed-popup captures. Each pair moves the stripe 32 CSS px.
-The external text remains crisp, its copy under the card is blurred, and the
-player title and transport labels remain sharp at both strengths.
+With layers enabled, text behind the card blurs while the foreground stays
+sharp. Each row moves the stripe 32 CSS pixels to the right.
 
-| Liquidness | Initial edge | Moved edge |
-|---|---|---|
-| 0% | [Initial](strength-0-offset-0.png) | [Moved](strength-0-offset-32.png) |
-| 50% | [Initial](strength-1-offset-0.png) | [Moved](strength-1-offset-32.png) |
+| Runtime strength | Initial edge | Moved edge |
+| --- | --- | --- |
+| 0 (0% Liquidness) | [Initial](strength-0-offset-0.png) | [Moved](strength-0-offset-32.png) |
+| 1 (50% Liquidness) | [Initial](strength-1-offset-0.png) | [Moved](strength-1-offset-32.png) |
 
-At capture row 382 near the bottom rim, the moved stripe's left edge was at
-x=566 at 0% and x=574 at 50% (first grayscale level below 42 in x=480..679).
-At row 358 the same edge stayed at x=578 at both strengths. Repeating the
-motion increased the blur-pass counter from 2828 to 2832 at 0% and from 2832
-to 2836 at 50%.
+In the 987 × 462 captures, the moved edge at row 382 shifts from x=512
+to x=521 as strength increases. At row 358 it stays at x=525. For each
+row, take the first 8-bit grayscale value below 42 in x=430..679, counting
+from zero. The Hyprglass blur-pass counter rose from 3190 to 3216 during
+the first pair and from 3220 to 3222 during the second. These are cumulative
+compositor readings. Runtime strength was restored to 1.36 (68% Liquidness)
+and layers were left enabled. No saved appearance settings changed.
 
-To repeat, open the fixture with the URL fragment `#motion` for a continuous
-sweep. For matched stills remove that fragment and set the stripe offset in
-the test page's browser console with
-`document.querySelector("#stripes").style.backgroundPositionX = "32px"`
-(or `"0px"`). Keep the popup in place and set the runtime strength to
-0 or 1 with `hyprctl hyprglass layer-refraction omarchy-glass-player-stage1 VALUE`.
-The runtime comparison leaves the saved shell settings alone. Close and reopen
-the popup afterward to reapply the saved value.
+## Repeat the comparison
 
-Appearance showed Transparency 78%, Liquidness 75%, manual neutral color
-and Color Intensity 50% after restoring the runtime strength. The Stage 8
-widget files were not redeployed. Manifest validation and QML lint with the
-installed Omarchy import root passed.
+1. Render the [SVG](cover.svg) locally with `rsvg-convert cover.svg -o /tmp/orbital-tide.png`
+   from this directory. Use that PNG as the MPRIS `mpris:artUrl` via a local
+   file URI. The capture used the [fixture](../../tests/discovery.py) with
+   title “Orbital Tide — Glass Player Sessions” and artist “Signal Study”.
+2. Open [the backdrop](page.html) in Chromium filling the workspace. Open
+   the clock popup and verify the namespace and renderer state.
+
+   ```sh
+   omarchy-shell shell summon io.github.gebre-git.glass-player '{}'
+   hyprctl layers -j | jq '.. | objects | .namespace? // empty'
+   hyprctl plugin list
+   hyprctl hyprglass status
+   hyprctl configerrors
+   ```
+
+3. For the baseline only, on the project's layer-only preset, run
+   `hyprctl eval 'hl.plugin.hyprglass.config({ layers = { enabled = false } })'`.
+   Confirm layers are off, capture the popup, then immediately restore them
+   with `hyprctl eval 'hl.plugin.hyprglass.config({ layers = { enabled = true } })'`.
+4. Keep the popup and crop fixed. Run
+   `hyprctl hyprglass layer-refraction omarchy-glass-player-stage1 0`,
+   then repeat with `1`. For each strength, set
+   `document.querySelector("#stripes").style.backgroundPositionX` to
+   `"0px"` and `"32px"` in the page. The capture run automated this change
+   every three seconds in a temporary page copy. Check `hyprctl hyprglass stats`
+   after each still. Use the URL fragment `#motion` for a continuous sweep.
+5. Restore the prior runtime strength or reopen the popup to reapply the
+   saved value. Different scaling, placement or transparency can change
+   the measured coordinates.

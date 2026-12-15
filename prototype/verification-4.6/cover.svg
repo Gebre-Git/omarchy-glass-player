@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- SPDX-License-Identifier: MIT -->
+  <title>Orbital Tide</title>
+  <defs>
+    <linearGradient id="sky" x2="0.8" y2="1">
+      <stop stop-color="#101338"/>
+      <stop offset="1" stop-color="#5c3886"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffde85"/>
+      <stop offset="1" stop-color="#ff526c"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h512v512H0z"/>
+  <circle fill="url(#sun)" cx="302" cy="215" r="143"/>
+  <g fill="none" stroke="#ffebce" stroke-width="6" transform="rotate(-28 256 256)">
+    <ellipse cx="256" cy="256" rx="272" ry="82"/>
+    <ellipse cx="256" cy="256" rx="304" ry="110"/>
+  </g>
+  <circle fill="#fff4bd" cx="109" cy="119" r="17"/>
+  <path fill="#55e1d0" d="M0 316Q87 234 241 330T512 281V512H0Z"/>
+  <path fill="#2868ac" d="M0 336Q92 278 233 365T512 314V512H0Z"/>
+  <path fill="#121f53" d="M0 390Q85 320 220 407T512 360V512H0Z"/>
+</svg>

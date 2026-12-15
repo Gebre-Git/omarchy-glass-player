@@ -14,7 +14,12 @@ The history through `05bc742` lists Gebremariam Birhanu as the only author of no
 
 - Both hosts load system Quickshell and Qt modules. The inspected packages identify Quickshell as LGPL-3.0-only and Qt Declarative as offering multiple licensing options. The installers do not ship these libraries. Distributors bundling them should check each module's terms, including [LGPL notices, source availability and user replacement rights](https://www.qt.io/development/open-source-lgpl-obligations).
 - The widget imports Omarchy shell components from the installed system (Omarchy package metadata lists MIT). The standalone bundle substitutes its own adapters. Preserve applicable copyright and permission notices if copying MIT-covered shell code.
-- All five [renderer verification captures](../prototype/verification-4.6/README.md) show a “Memory Reboot” video thumbnail over a [local test backdrop](../prototype/verification-4.6/page.html). No permission record for that artwork was found. The MIT grant excludes the thumbnail. Confirm redistribution rights or replace the captures with ones using cleared artwork before further distribution or promotion.
+
+## Verification artwork
+
+[Orbital Tide](../prototype/verification-4.6/cover.svg) is original artwork created for this project from SVG paths, gradients and geometric shapes. It contains no external images, fonts or linked assets. The SVG, local rasterizations and original project content in the [five replacement screenshots](../prototype/verification-4.6/README.md) may be redistributed under the [MIT License](../LICENSE). Keep the license notice with redistributed copies. The cover was rendered locally with librsvg and supplied to the live player through MPRIS before capture.
+
+Earlier screenshots introduced in `13a098e` and `9ca5545` remain in Git history. Their “Memory Reboot” thumbnail has no documented redistribution permission and is excluded from the MIT grant. Use the replacement files for distribution and promotion.
 
 ## Third-party notice for Hyprglass
 

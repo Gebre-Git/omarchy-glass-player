@@ -65,7 +65,7 @@ only the player. Run `hyprctl reload`, `hyprctl configerrors`, then
 a version match and ready shaders. Reopen the player so it sends its saved
 Liquidness. Rebuild against matching headers after a compositor upgrade.
 
-See the [4.6 captures and measurements](verification-4.6/README.md).
+See the [4.6 diagnosis and replacement captures](verification-4.6/README.md).
 The [original 0.56 setup](https://github.com/Gebre-Git/omarchy-glass-player/blob/ee45f4a/prototype/README.md)
 used a session-only load.
 
