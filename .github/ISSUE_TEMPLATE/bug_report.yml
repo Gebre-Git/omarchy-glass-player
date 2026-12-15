@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a problem with the clock popup or standalone app.
+labels: [bug]
+body:
+  - type: checkboxes
+    id: search
+    attributes:
+      label: Existing reports
+      options:
+        - label: I searched open and closed issues for this problem.
+          required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What went wrong?
+      description: Mention whether this affects the clock popup, standalone app or both.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: Describe the starting playback state and each action in order.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Glass Player version or commit
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Omarchy and Hyprland versions
+      description: If either is absent, give your distribution, desktop and Wayland or X11 session instead.
+    validations:
+      required: true
+  - type: input
+    id: player
+    attributes:
+      label: Player or MPRIS session
+      description: Include other active sessions if source selection matters.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots and relevant logs
+      description: Remove private details before uploading or pasting.
