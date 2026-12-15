@@ -70,7 +70,11 @@ For an existing installation, copy the listed QML, JavaScript, platform and tran
 
 Both tested sessions used Quickshell 0.3.2 (Omarchy build) and Qt 6.12.1. For reproduction steps and the distinction between real PipeWire measurements and fixture results, see the [verification notes](docs/standalone-verification.md).
 
-**Contributing.** Packaging fixes should install the same shared card through `standalone/bundle`. Include the install, launch and removal commands you tested. For a distro result, include desktop, Wayland/X11, Quickshell version, player, control results and which glass surface rendered. [Garuda test procedure](docs/standalone-verification.md#garuda-compatibility-check)
+## Contributors Welcome
+
+Read the [contributor guide](CONTRIBUTING.md) and [licensing status](docs/licensing.md), then browse [open issues](https://github.com/Gebre-Git/omarchy-glass-player/issues), [good first issues](https://github.com/Gebre-Git/omarchy-glass-player/labels/good%20first%20issue), [feature requests](https://github.com/Gebre-Git/omarchy-glass-player/labels/enhancement) and [pull requests](https://github.com/Gebre-Git/omarchy-glass-player/pulls). Please discuss substantial changes in an issue before implementation.
+
+Packaging fixes should install the same shared card through `standalone/bundle`. Include the install, launch and removal commands you tested. For a distro result, include desktop, Wayland/X11, Quickshell version, player, control results and which glass surface rendered. [Garuda test procedure](docs/standalone-verification.md#garuda-compatibility-check)
 
 ## Appearance
 
