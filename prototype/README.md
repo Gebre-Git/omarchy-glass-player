@@ -15,6 +15,8 @@ It checked its installed ABI match before rendering. The track and elapsed
 time continued updating through the test, and Escape still dismissed the
 popup.
 
+[Hyprglass licensing and redistribution notice](../docs/licensing.md#third-party-notice-for-hyprglass)
+
 ## See the refraction
 
 1. Put a high-contrast floating window partly behind the music-note popup.
