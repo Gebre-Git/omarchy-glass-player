@@ -19,7 +19,22 @@ receipt = app / "installed-files"
 source = Path(__file__).resolve().parent
 
 
+def check_directory(directory):
+    # Check the original path, including links that point back inside the app.
+    for parent in (*reversed(directory.parents), directory):
+        if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
+            sys.exit(f"Unsafe installation directory: {parent}")
+
+
+def check_file(path):
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        sys.exit(f"Unsafe installation file: {path}")
+
+
 def installed_paths():
+    for directory in (app, app / "platform", app / "i18n", command.parent, desktop.parent):
+        check_directory(directory)
+    check_file(receipt)
     paths = set()
     if receipt.exists():
         for name in receipt.read_text().splitlines():
@@ -28,6 +43,9 @@ def installed_paths():
                 sys.exit("Invalid installation receipt")
             paths.add(app / rel)
         paths.update((command, desktop, receipt))
+        for path in paths:
+            check_directory(path.parent)
+            check_file(path)
     return paths
 
 
@@ -90,11 +108,14 @@ def install():
         (stage / "entry").write_text(entry.replace("Exec=" + NAME, 'Exec="' + path.replace('\\', '\\\\') + '"'))
         files[desktop] = stage / "entry"
         for dest in files:
-            if dest.is_symlink() or (dest.exists() and dest not in previous):
+            check_directory(dest.parent)
+            check_file(dest)
+            if dest.exists() and dest not in previous:
                 sys.exit(f"Existing file at {dest}; move it before installing.")
         if previous:
             stop_player()
         for dest, src in files.items():
+            check_directory(dest.parent)
             dest.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as handle:
                 replacement = Path(handle.name)
@@ -108,11 +129,10 @@ def remove():
     if paths and shutil.which("qs"):
         stop_player()
     for path in paths:
-        if path.is_relative_to(app) and not path.parent.resolve().is_relative_to(app.resolve()):
-            sys.exit(f"Installation directory changed at {path.parent}; refusing to remove outside the app.")
-    for path in paths:
+        check_directory(path.parent)
         path.unlink(missing_ok=True)
     for directory in (app / "platform", app / "i18n", app):
+        check_directory(directory.parent)
         try:
             directory.rmdir()
         except OSError:
