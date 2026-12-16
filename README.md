@@ -10,6 +10,22 @@ One Quickshell player card controls MPRIS media sessions from either a music not
   <img src="assets/previews/omarchy-desktop.png" alt="Omarchy Glass Player open beneath the desktop clock">
 </p>
 
+## Features
+
+**Omarchy clock popup.** Open the player from the music note beside the clock. On supported Hyprland setups with Hyprglass, the popup adds backdrop blur and real-time refraction with adjustable Liquidness.
+
+**Standalone Linux app.** Launch a single-instance window from the applications menu or a custom shortcut. Launching again brings the existing window forward. The window uses tinted glass without compositor refraction.
+
+Both versions share these controls and settings.
+
+- **Media sources.** Follow the most recent MPRIS player to start playback or pin a specific session. If it exits, automatic selection resumes.
+- **Now playing.** View cover art, track title, artist or channel, elapsed time and duration. Artwork loads from local files or embedded images without network requests.
+- **Playback and seeking.** Play, pause and skip tracks. On seekable tracks, click the timeline or drag to preview a timestamp before releasing to seek.
+- **Player volume.** Adjust volume through MPRIS without changing system volume. If native control is unavailable, the player falls back to a uniquely matched PipeWire stream.
+- **Appearance.** Adjust transparency and color intensity. Choose a preset, enter a hex color or sample the artwork automatically. Preview changes live, keep settings across launches or reset to defaults.
+
+**Keyboard navigation.** Use Tab and arrow keys to navigate controls, Enter or Space to activate buttons and Escape to dismiss panels.
+
 - [Install the Omarchy plugin](#install-the-omarchy-plugin) for the anchored bar popup.
 - [Install the standalone Linux app](#install-the-standalone-linux-app) for an applications-menu entry or keyboard shortcut.
 
