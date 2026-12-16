@@ -2,6 +2,14 @@
 
 One Quickshell player card controls MPRIS media sessions from either a music note beside the Omarchy clock or a standalone Linux window. Both offer source pinning, artwork, transport, seek, player volume and appearance settings.
 
+<p align="center">
+  <img src="assets/previews/player-card.svg" alt="Glass player card with artwork, seek bar and playback controls">
+</p>
+
+<p align="center">
+  <img src="assets/previews/omarchy-desktop.png" alt="Omarchy Glass Player open beneath the desktop clock">
+</p>
+
 - [Install the Omarchy plugin](#install-the-omarchy-plugin) for the anchored bar popup.
 - [Install the standalone Linux app](#install-the-standalone-linux-app) for an applications-menu entry or keyboard shortcut.
 
