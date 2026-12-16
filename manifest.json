@@ -4,7 +4,8 @@
   "name": "Omarchy Glass Player",
   "version": "0.1.0",
   "author": "Gebre-Git",
-  "description": "Music-note widget with an anchored popup for the Omarchy bar.",
+  "license": "MIT",
+  "description": "Customizable liquid glass media controller with MPRIS playback, player volume, artwork-based coloring and adjustable appearance.",
   "kinds": ["bar-widget"],
   "entryPoints": {
     "barWidget": "BarWidget.qml"

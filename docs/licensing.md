@@ -19,6 +19,8 @@ The history through `05bc742` lists Gebremariam Birhanu as the only author of no
 
 [Orbital Tide](../prototype/verification-4.6/cover.svg) is original artwork created for this project from SVG paths, gradients and geometric shapes. It contains no external images, fonts or linked assets. The SVG, local rasterizations and original project content in the [five replacement screenshots](../prototype/verification-4.6/README.md) may be redistributed under the [MIT License](../LICENSE). Keep the license notice with redistributed copies. The cover was rendered locally with librsvg and supplied to the live player through MPRIS before capture.
 
+The [marketplace preview](../preview.png) is an unchanged copy of the [Orbital Tide refraction capture](../prototype/verification-4.6/strength-1-offset-0.png) covered by the same MIT grant.
+
 Earlier screenshots introduced in `13a098e` and `9ca5545` remain in Git history. Their “Memory Reboot” thumbnail has no documented redistribution permission and is excluded from the MIT grant. Use the replacement files for distribution and promotion.
 
 ## Third-party notice for Hyprglass
