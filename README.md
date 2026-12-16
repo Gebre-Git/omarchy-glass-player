@@ -54,7 +54,21 @@ Uninstall preserves `$XDG_CONFIG_HOME/omarchy-glass-player/appearance.ini` (norm
 
 ## Install the Omarchy plugin
 
-Run from the repository root in a terminal inside your Omarchy desktop session.
+### Install from Git
+
+In an Omarchy desktop session, review the repository before installing. Plugins run inside the shell with your user permissions.
+
+```bash
+omarchy plugin install https://github.com/Gebre-Git/omarchy-glass-player.git --enable
+```
+
+Choose `centerEnd` to place the music note beside the clock. Click the note to open the player. Update a Git installation with `omarchy plugin update io.github.gebre-git.glass-player`.
+
+The plugin uses Quickshell’s MPRIS and PipeWire modules. [Hyprglass](prototype/README.md#install-on-omarchy-46) is optional and installed separately for blur and refraction. The standalone app is also installed separately.
+
+### Manual installation
+
+Use this alternative from the repository root in an Omarchy desktop session. Both methods use the same plugin ID. Back up local changes and remove an existing copy before switching methods.
 
 ```bash
 plugin_id=io.github.gebre-git.glass-player
@@ -82,7 +96,7 @@ omarchy plugin enable "$plugin_id" --section centerEnd --index 0
 omarchy plugin list --json | jq --arg id "$plugin_id" '.[] | select(.id == $id) | {id, enabled}'
 ```
 
-For an existing installation, copy `LICENSE` and the listed QML, JavaScript, platform and translation files into the existing plugin directory. Validate the directory, then run `omarchy-shell shell reloadPlugins` to load the updated code. Enabling the widget is only needed on first installation.
+For an existing manual installation, copy `LICENSE` and the listed QML, JavaScript, platform and translation files into the existing plugin directory. Validate the directory, then run `omarchy-shell shell reloadPlugins` to load the updated code. Enabling the widget is only needed on first installation.
 
 ## Compatibility
 
@@ -441,9 +455,10 @@ provided by Quickshell. Player volume is the MPRIS value.
 
 ## Remove
 
-From the desktop session, disable the widget and remove the local copy. For
-an installation made with the commands above, Omarchy moves the installed
-folder to a hidden backup.
+From the desktop session, disable the widget and remove the local copy.
+Omarchy deletes a Git installation, including local changes, and moves a
+manual installation to a hidden backup. Back up any edits first. These
+commands leave the standalone app and optional Hyprglass setup in place.
 
 ```bash
 omarchy plugin disable io.github.gebre-git.glass-player
